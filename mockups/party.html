@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanner-Server · Party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ground: #24476b;
+    --ground-2: #285079;
+    --ink: #f8f8f0;
+    --ink-dim: #e4eefa;
+    --shadow: #16243a;
+    --win: #2f6699;
+    --win-edge: #9cc8f0;
+    --win-outline: #142238;
+    --focus: #f88060;
+    --focus-edge: #fcc8a8;
+    --plate: #f8f8f0;
+    --plate-ink: #282830;
+    --hp-ok: #58d878;
+    --hp-mid: #f8d038;
+    --hp-low: #f85038;
+    --exp: #48b0f8;
+    --track: #283444;
+    --cell: 8px;
+    --frame: 6px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--ground); scrollbar-color: var(--win-edge) var(--win-outline); }
+  ::selection { background: var(--focus); color: var(--win-outline); }
+  ::-webkit-scrollbar { width: 16px; }
+  ::-webkit-scrollbar-track { background: var(--win-outline); }
+  ::-webkit-scrollbar-thumb { background: var(--win); border: 4px solid var(--win-outline); }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Pixelify Sans", monospace;
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--ink);
+    text-shadow: 2px 2px 0 var(--shadow);
+    background:
+      repeating-linear-gradient(135deg, var(--ground) 0 16px, var(--ground-2) 16px 32px);
+    -webkit-font-smoothing: none;
+    font-smooth: never;
+  }
+  a { color: inherit; text-decoration: none; }
+  canvas { image-rendering: pixelated; display: block; }
+  :focus-visible { outline: 4px solid var(--hp-mid); outline-offset: 2px; }
+
+  /* Pixel window: 9-slice frame drawn in JS (see frames()); solid border is the no-JS fallback */
+  .win {
+    border: var(--frame) solid var(--win-edge);
+    border-image: var(--frame-blue) 2 fill / var(--frame) stretch;
+    background: var(--win);
+    image-rendering: pixelated;
+  }
+  .page { max-width: 1240px; margin: 0 auto; padding: 24px 24px 168px; }
+
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 8px 16px; margin-bottom: 24px;
+  }
+  .top h1 { margin: 0; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 0; }
+  .top .where { color: var(--ink-dim); }
+  .top .right { display: flex; gap: 16px; align-items: center; }
+  .mock {
+    background: var(--hp-mid); color: var(--plate-ink); text-shadow: none;
+    padding: 0 8px; font-weight: 700;
+  }
+
+  .layout { display: grid; grid-template-columns: 5fr 7fr; gap: 24px; align-items: start; }
+  .col { display: grid; gap: 24px; }
+
+  /* Lead window */
+  .lead { padding: 16px; }
+  .lead-head { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; }
+  .lead h2 { margin: 0; font-size: 24px; line-height: 32px; }
+  .lead .sub { color: var(--ink-dim); }
+  .stats { margin-top: 16px; display: grid; gap: 8px; }
+  .stat { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; }
+  .stat .k { font-weight: 700; }
+  .stat .meta { display: flex; justify-content: space-between; color: var(--ink-dim); }
+  .stat .meta b { color: var(--ink); font-weight: 600; }
+  .delta { color: var(--hp-mid); }
+  .delta.down { color: var(--hp-ok); }
+
+  /* Bars */
+  .bar {
+    position: relative; height: 12px; background: var(--track);
+    border: 2px solid var(--win-outline);
+  }
+  .bar > i {
+    position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 100%);
+    background: var(--hp-ok);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / .35);
+  }
+  .bar.mid > i { background: var(--hp-mid); }
+  .bar.low > i { background: var(--hp-low); }
+  .bar.exp > i { background: var(--exp); }
+  .bar::after { /* 10% tick marks */
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgb(20 34 56 / .55) calc(10% - 2px) 10%);
+  }
+  .hp { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+  .hp .tag {
+    background: var(--win-outline); color: var(--hp-mid); text-shadow: none;
+    font-weight: 700; font-size: 16px; line-height: 16px; padding: 2px 4px;
+  }
+
+  /* Status conditions, GBA style */
+  .cond {
+    display: inline-block; font-weight: 700; line-height: 16px; padding: 2px 6px;
+    color: var(--ink); text-shadow: 1px 1px 0 rgb(0 0 0 / .4);
+    border: 2px solid var(--win-outline);
+  }
+  .cond.par { background: #f8d038; color: #282830; text-shadow: none; }
+  .cond.brn { background: #b04818; }
+  .cond.fnt { background: #a03838; }
+  .cond.ok  { background: #23703e; }
+
+  /* Bag (drives) */
+  .bag { padding: 16px; }
+  .bag h3, .party h3 { margin: 0 0 8px; font-size: 24px; line-height: 32px; }
+  .drive { display: grid; gap: 4px; padding: 8px 0; }
+  .drive + .drive { border-top: 2px solid rgb(20 34 56 / .5); }
+  .drive .row { display: flex; justify-content: space-between; gap: 8px; }
+  .drive .note { color: var(--ink-dim); }
+
+  /* Party lists */
+  .party { padding: 16px; }
+  .party .count { color: var(--ink-dim); font-size: 16px; }
+  .list { display: grid; gap: 8px; }
+  .slot {
+    display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center;
+    padding: 8px 12px;
+    border: var(--frame) solid var(--win-edge);
+    border-image: var(--frame-slot) 2 fill / var(--frame) stretch;
+    background: #2b5d8e;
+    transition: opacity .15s ease-out, transform .15s ease-out;
+  }
+  .slot:hover, .slot:focus-visible, .slot:focus-within {
+    border-image: var(--frame-focus) 2 fill / var(--frame) stretch;
+    background: var(--focus);
+    transform: translateX(-4px);
+    outline: none;
+    color: #2a1008; text-shadow: 1px 1px 0 #fcc8a8;
+  }
+  .slot:hover .line, .slot:focus-within .line, .slot:focus-visible .line { color: #2a1008; }
+  .slot:hover .delta, .slot:focus-within .friends { color: #2a1008; }
+  .list:hover .slot:not(:hover),
+  .list:focus-within .slot:not(:focus-within) { opacity: .6; }
+  .slot.fainted { border-image: var(--frame-fnt) 2 fill / var(--frame) stretch; background: #6a3a48; }
+  .slot.fainted canvas { filter: grayscale(1) brightness(.7); }
+  .slot .name { font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .slot .info { display: grid; gap: 4px; min-width: 0; }
+  .slot .line { color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .side { text-align: right; display: grid; gap: 4px; justify-items: end; }
+  .num { font-variant-numeric: tabular-nums; }
+  .friends { color: #fff0a0; }
+
+  .btn {
+    font: inherit; font-weight: 700; color: var(--plate-ink); text-shadow: none;
+    background: var(--plate); padding: 2px 10px; cursor: pointer;
+    border: 2px solid var(--win-outline);
+    box-shadow: inset -2px -2px 0 #b8c0c8;
+  }
+  .btn:hover { background: #fff6d0; }
+  .btn:active { box-shadow: inset 2px 2px 0 #b8c0c8; }
+  .btn.done { background: var(--hp-ok); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* Dialogue box: the one reversed plate */
+  .dialog-wrap { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 24px 24px; pointer-events: none; }
+  .dialog {
+    pointer-events: auto; max-width: 1192px; margin: 0 auto; min-height: 112px;
+    padding: 16px 64px 16px 24px; position: relative; cursor: pointer;
+    background: var(--plate); color: var(--plate-ink); text-shadow: 2px 2px 0 #c8c8d0;
+    border: var(--frame) solid #b0b8c8;
+    border-image: var(--frame-plate) 2 fill / var(--frame) stretch;
+    font-size: 24px; line-height: 32px;
+  }
+  .dialog .text { min-height: 64px; }
+  .dialog .text em { font-style: normal; color: #c03028; text-shadow: 2px 2px 0 #f0c8c0; }
+  .dialog .meta { position: absolute; right: 24px; top: 16px; font-size: 16px; color: #686878; text-shadow: none; }
+  .dialog .cursor {
+    position: absolute; right: 28px; bottom: 20px; width: 0; height: 0;
+    border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #c03028;
+    animation: bob .8s steps(2) infinite;
+  }
+  @keyframes bob { 50% { transform: translateY(4px); } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  @media (max-width: 860px) {
+    .page { padding: 16px 12px 176px; }
+    .layout { grid-template-columns: 1fr; }
+    header.top { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .top h1 { font-size: 24px; line-height: 32px; }
+    .slot { grid-template-columns: 48px 1fr auto; gap: 8px; padding: 6px 8px; }
+    .slot canvas { width: 48px; height: 48px; }
+    .slot .side .num { display: none; }
+    .dialog-wrap { padding: 0 8px 8px; }
+    .dialog { font-size: 16px; line-height: 24px; min-height: 96px; padding: 12px 48px 12px 16px; }
+    .dialog .text { min-height: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dialog .cursor { animation: none; }
+    .slot, .bar > i { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top win">
+    <div>
+      <h1>TANNER-SERVER</h1>
+      <div class="where">192.168.1.122 · tanner-server on Tailscale</div>
+    </div>
+    <div class="right"><span class="mock" title="Placeholder numbers, not live readings">MOCK DATA</span><span class="num" id="clock">--:--</span></div>
+  </header>
+
+  <main class="layout">
+    <div class="col">
+      <section class="lead win" aria-labelledby="lead-name">
+        <div class="lead-head">
+          <canvas data-sprite="server" data-scale="6" width="96" height="96" aria-hidden="true"></canvas>
+          <div>
+            <h2 id="lead-name">TANNER-SERVER</h2>
+            <div class="sub">Debian 13 · up <span class="num">2h 14m</span></div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+              <span class="cond par" title="Network port stuck at 100 Mb/s">PAR</span>
+              <span class="sub">link stuck at 100 Mb/s</span>
+            </div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="hp"><span class="tag">HP</span><div class="bar mid" style="--v:.89"><i></i></div></div>
+          <div class="stat" style="grid-template-columns:1fr"><div class="meta"><span>services up</span><b class="num">8 / 9</b></div></div>
+          <div class="stat"><span class="k">CPU</span><div><div class="bar" style="--v:.38"><i></i></div><div class="meta"><span>i7-8700K · 12 thr</span><b class="num">38% <span class="delta">+3</span></b></div></div></div>
+          <div class="stat"><span class="k">GPU</span><div><div class="bar" style="--v:.42"><i></i></div><div class="meta"><span>RTX 2080 Ti · 4.0/11 GB</span><b class="num">42% <span class="delta">+12</span></b></div></div></div>
+          <div class="stat"><span class="k">RAM</span><div><div class="bar" style="--v:.36"><i></i></div><div class="meta"><span>11.2 / 31 GB</span><b class="num">36% <span class="delta">+1</span></b></div></div></div>
+        </div>
+      </section>
+
+      <section class="bag win" aria-labelledby="bag-h">
+        <h3 id="bag-h">BAG · DRIVES</h3>
+        <div class="drive">
+          <div class="row"><span>SSD · system</span><span class="num">138 / 435 GB</span></div>
+          <div class="bar exp" style="--v:.32"><i></i></div>
+        </div>
+        <div class="drive">
+          <div class="row"><span>HDD1 · Movies, Photos</span><span class="num">151 / 932 GB <span class="delta">+62</span></span></div>
+          <div class="bar exp" style="--v:.16"><i></i></div>
+          <div class="note">1 TB · old drive, slow writes</div>
+        </div>
+        <div class="drive">
+          <div class="row"><span>HDD2 · TV Shows</span><span class="num">282 / 1863 GB</span></div>
+          <div class="bar exp" style="--v:.15"><i></i></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="party win" aria-labelledby="party-h">
+        <h3 id="party-h">PARTY <span class="count">services</span></h3>
+        <div class="list">
+          <a class="slot" href="http://192.168.1.122:8096">
+            <canvas data-sprite="jellyfin" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">JELLYFIN</span><span class="line">1 streaming · NVENC</span><div class="bar" style="--v:1"><i></i></div></div>
+            <div class="side"><span class="cond ok">OK</span><span class="num">:8096</span></div>
+          </a>
+          <a class="slot" href="http://192.168.1.122:2283">
+            <canvas data-sprite="immich" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">IMMICH</span><span class="line">face queue 1,284 · phone backup</span><div class="bar" style="--v:1"><i></i></div></div>
+            <div class="side"><span class="cond brn" title="Working hard: GPU busy">BRN</span><span class="num">:2283</span></div>
+          </a>
+          <a class="slot" href="http://192.168.1.122:3001">
+            <canvas data-sprite="kuma" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">UPTIME KUMA</span><span class="line">9 / 9 monitors up · Discord alerts</span><div class="bar" style="--v:1"><i></i></div></div>
+            <div class="side"><span class="cond ok">OK</span><span class="num">:3001</span></div>
+          </a>
+          <a class="slot" href="http://192.168.1.122:8080">
+            <canvas data-sprite="amp" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">AMP</span><span class="line">4 of 5 instances running</span><div class="bar mid" style="--v:.8"><i></i></div></div>
+            <div class="side"><span class="cond ok">OK</span><span class="num">:8080</span></div>
+          </a>
+          <a class="slot" href="smb://192.168.1.122/hdd1">
+            <canvas data-sprite="samba" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">SAMBA</span><span class="line">hdd1 · hdd2 shares</span><div class="bar" style="--v:1"><i></i></div></div>
+            <div class="side"><span class="cond ok">OK</span><span class="num">smb</span></div>
+          </a>
+        </div>
+      </section>
+
+      <section class="party win" aria-labelledby="games-h">
+        <h3 id="games-h">GAME SERVERS <span class="count">2 friends online</span></h3>
+        <div class="list">
+          <div class="slot" tabindex="0">
+            <canvas data-sprite="sword" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">CRAFT TO EXILE 2</span><span class="line friends">Dakota, Ricky online</span><div class="bar exp" style="--v:.2"><i></i></div></div>
+            <div class="side"><span class="num">2/10</span><button class="btn" data-copy="tanner-server:25565">COPY</button></div>
+          </div>
+          <div class="slot" tabindex="0">
+            <canvas data-sprite="star" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">STAR TECHNOLOGY</span><span class="line">nobody on</span><div class="bar exp" style="--v:0"><i></i></div></div>
+            <div class="side"><span class="num">0/10</span><button class="btn" data-copy="tanner-server:25566">COPY</button></div>
+          </div>
+          <div class="slot" tabindex="0">
+            <canvas data-sprite="grass" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">PROMINENCE II</span><span class="line">nobody on</span><div class="bar exp" style="--v:0"><i></i></div></div>
+            <div class="side"><span class="num">0/10</span><button class="btn" data-copy="tanner-server:25567">COPY</button></div>
+          </div>
+          <div class="slot" tabindex="0">
+            <canvas data-sprite="crosshair" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">CS2 SURF</span><span class="line">de_dust2 · nobody on</span><div class="bar exp" style="--v:0"><i></i></div></div>
+            <div class="side"><span class="num">0/32</span><button class="btn" data-copy="tanner-server:27016">COPY</button></div>
+          </div>
+          <div class="slot fainted" tabindex="0">
+            <canvas data-sprite="paw" data-scale="4" width="64" height="64" aria-hidden="true"></canvas>
+            <div class="info"><span class="name">PALWORLD <span class="cond fnt">FNT</span></span><span class="line">stopped in AMP</span><div class="bar low" style="--v:0"><i></i></div></div>
+            <div class="side"><span class="num">—</span><button class="btn" disabled>COPY</button></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="dialog-wrap">
+  <div class="dialog" role="button" tabindex="0" aria-label="Next alert">
+    <div class="text" id="say" aria-live="polite"></div>
+    <span class="meta num" id="say-n"></span>
+    <span class="cursor" aria-hidden="true"></span>
+  </div>
+</div>
+
+<script>
+  // 9-slice pixel window frames: outline, inner edge, fill on a 7x7 grid with clipped corners.
+  function frame(o, e, f) {
+    const r = (x, y, w, h, c) => `<rect x='${x}' y='${y}' width='${w}' height='${h}' fill='${c}'/>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7' viewBox='0 0 7 7' shape-rendering='crispEdges'>` +
+      r(1,0,5,1,o) + r(1,6,5,1,o) + r(0,1,1,5,o) + r(6,1,1,5,o) +
+      r(1,1,5,1,e) + r(1,5,5,1,e) + r(1,2,1,3,e) + r(5,2,1,3,e) + r(2,2,3,3,f) + `</svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+  const root = document.documentElement.style;
+  root.setProperty('--frame-blue', frame('#142238', '#9cc8f0', '#2f6699'));
+  root.setProperty('--frame-slot', frame('#142238', '#78a8d8', '#2b5d8e'));
+  root.setProperty('--frame-focus', frame('#3a1810', '#fcc8a8', '#f88060'));
+  root.setProperty('--frame-fnt', frame('#2a1018', '#b07080', '#6a3a48'));
+  root.setProperty('--frame-plate', frame('#383848', '#b0b8c8', '#f8f8f0'));
+
+  // 16x16 sprites, authored by hand. '.' is transparent.
+  const K = '#1c1c28';
+  const SPRITES = {
+    server: { p: { k: K, l: '#a8b0c0', g: '#6a7282', d: '#454c5a', b: '#2a303c', r: '#58d878', y: '#f8b030' }, m: [
+      '................', '...kkkkkkkkkk...', '...kllllllllk...', '...klggggggdk...', '...klkkkkkkdk...', '...klkbbbbkdk...',
+      '...klkkkkkkdk...', '...klkbbbbkdk...', '...klkkkkkkdk...', '...klggggggdk...', '...klggrgygdk...', '...klggggggdk...',
+      '...klggggggdk...', '...kddddddddk...', '...kkkkkkkkkk...', '....kk....kk....'] },
+    jellyfin: { p: { k: K, p: '#aa5cc3', b: '#00a4dc', l: '#dcb0f8', w: '#f8f8f8' }, m: [
+      '................', '.....kkkkkk.....', '....kpppppbk....', '...kplpppppbk...', '..kpllpppppbbk..', '..kplwkppwkpbk..',
+      '..kpppppppppbk..', '..kpppkkkpppbk..', '..kkkkkkkkkkkk..', '...kb.kb.kb.kb..', '...kb.kb.kb.kb..', '....kb.kb.kb.kb.',
+      '....kb.kb.kb.kb.', '...kb.kb.kb.kb..', '...k..k..k..k...', '................'] },
+    immich: { p: { k: K, r: '#fa2921', y: '#ffb400', b: '#1e83f7', g: '#18c249', w: '#f8f8f8' }, m: [
+      '................', '......kkk.......', '.....krrrk......', '....krrrrrk.....', '..kk.krrrk.kk...', '.kyyk.krk.kbbk..',
+      'kyyyykkwkkbbbbk.', 'kyyyyykwkbbbbbk.', 'kyyyykkwkkbbbbk.', '.kyyk.kgk.kbbk..', '..kk.kgggk.kk...', '....kgggggk.....',
+      '.....kgggk......', '......kkk.......', '................', '................'] },
+    kuma: { p: { k: K, b: '#9a6440', l: '#d4a070', w: '#f8f8f8', n: '#2a1a12' }, m: [
+      '................', '..kkk......kkk..', '.kbbbk....kbbbk.', '.kblbkkkkkkblbk.', '.kbbbbbbbbbbbbk.', '..kbbbbbbbbbbk..',
+      '..kbwkbbbbwkbk..', '..kbkkbbbbkkbk..', '..kbbbllllbbbk..', '..kbbllnnllbbk..', '..kbbllllllbbk..', '...kbbllllbbk...',
+      '....kbbbbbbk....', '.....kkkkkk.....', '................', '................'] },
+    amp: { p: { k: K, y: '#f8d038', o: '#f08030' }, m: [
+      '................', '.........kkkk...', '........kyyyk...', '.......kyyyk....', '......kyyyk.....', '.....kyyyk......',
+      '....kyyyykkkk...', '...kooooooook...', '...kkkkkooook...', '........kook....', '.......kook.....', '......kook......',
+      '.....kook.......', '....kook........', '....kkk.........', '................'] },
+    samba: { p: { k: K, f: '#f8c048', d: '#c89028', w: '#f8f8f0' }, m: [
+      '................', '................', '..kkkkk.........', '.kfffffk........', '.kfffffkkkkkkkk.', '.kddddddddddddk.',
+      '.kffffffffffffk.', '.kffffffffffffk.', '.kffffwwwwffffk.', '.kffffffffffffk.', '.kffffffffffffk.', '.kddddddddddddk.',
+      '.kkkkkkkkkkkkkk.', '................', '................', '................'] },
+    sword: { p: { k: K, s: '#c8d0e0', w: '#f8f8f8', b: '#8b5a3c', y: '#f8d038' }, m: [
+      '............kkk.', '...........kswk.', '..........kswk..', '.........kswk...', '........kswk....', '.......kswk.....',
+      '......kswk......', '..kk.kswk.......', '..kykswk........', '...kyyk.........', '...kbyyk........', '..kbk.kyk.......',
+      '.kbk...kk.......', 'kbk.............', 'kk..............', '................'] },
+    star: { p: { k: K, y: '#f8d038', w: '#fff8c8' }, m: [
+      '................', '.......kk.......', '......kyyk......', '......kyyk......', '.....kyyyyk.....', 'kkkkkkyyyykkkkkk',
+      '.kyyyyyyyyyyyyk.', '..kyyyywwyyyyk..', '...kyyyyyyyyk...', '...kyyyyyyyyk...', '..kyyyykkyyyyk..', '..kyyyk..kyyyk..',
+      '.kyyk......kyyk.', '.kkk........kkk.', '................', '................'] },
+    grass: { p: { k: K, g: '#58c838', G: '#3a9a28', d: '#9a6440', D: '#6b4028' }, m: [
+      '................', '..kkkkkkkkkkkk..', '..kgGggggGgggk..', '..kggGgggggGgk..', '..kGgdgGgdgggk..', '..kddGddddGddk..',
+      '..kdddDdddddDk..', '..kdDddddDdddk..', '..kddddDddddDk..', '..kdDdddddDddk..', '..kdddDdddddDk..', '..kddddddDdddk..',
+      '..kkkkkkkkkkkk..', '................', '................', '................'] },
+    crosshair: { p: { k: K, w: '#f8f8f8', r: '#f85038', c: '#48b0f8' }, m: [
+      '................', '.......kk.......', '......kwwk......', '......kwwk......', '......kwwk......', '......kkkk......',
+      'kkkkk.kkkk.kkkkk', 'kwwwk.krrk.kwwwk', 'kwwwk.krrk.kwwwk', 'kkkkk.kkkk.kkkkk', '......kkkk......', '......kwwk......',
+      '......kwwk......', '......kwwk......', '.cc..cccccc..cc.', 'c..cc......cc..c'] },
+    paw: { p: { k: K, p: '#f0a0b0' }, m: [
+      '................', '...kk......kk...', '..kppk....kppk..', '..kppk.kk.kppk..', '...kk.kppk.kk...', 'kk....kppk....kk',
+      'kppk...kk...kppk', 'kppk........kppk', '.kk..kkkkkk..kk.', '....kppppppk....', '...kppppppppk...', '..kppppppppppk..',
+      '..kppppppppppk..', '...kppppppppk...', '....kkkkkkkk....', '................'] },
+  };
+  document.querySelectorAll('canvas[data-sprite]').forEach(c => {
+    const s = SPRITES[c.dataset.sprite], n = +c.dataset.scale, ctx = c.getContext('2d');
+    s.m.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      ctx.fillStyle = s.p[ch]; ctx.fillRect(x * n, y * n, n, n);
+    }));
+  });
+
+  // Copy-address buttons
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async e => {
+    e.preventDefault();
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'COPIED'; }
+    catch { b.textContent = b.dataset.copy; }
+    b.classList.add('done');
+    setTimeout(() => { b.textContent = 'COPY'; b.classList.remove('done'); }, 1600);
+  }));
+
+  // Clock
+  const clock = document.getElementById('clock');
+  const tick = () => clock.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  tick(); setInterval(tick, 15000);
+
+  // Dialogue box: types each alert, advances on click / Enter / Space.
+  const ALERTS = [
+    '<em>PALWORLD</em> fainted! It is stopped in AMP.',
+    'Dakota and Ricky are playing CRAFT TO EXILE 2!',
+    'IMMICH is burning through its face queue. GPU at 42%.',
+    'TANNER-SERVER is paralyzed! The network port is stuck at 100 Mb/s.',
+  ];
+  const say = document.getElementById('say'), sayN = document.getElementById('say-n');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let idx = 0, timer = null;
+  function show(i) {
+    clearInterval(timer);
+    const html = ALERTS[i], plain = html.replace(/<[^>]+>/g, '');
+    sayN.textContent = `${i + 1}/${ALERTS.length}`;
+    if (reduce) { say.innerHTML = html; return; }
+    let n = 0;
+    timer = setInterval(() => {
+      n += 2;
+      if (n >= plain.length) { clearInterval(timer); say.innerHTML = html; return; }
+      say.textContent = plain.slice(0, n);
+    }, 30);
+  }
+  const dialog = document.querySelector('.dialog');
+  const next = () => { idx = (idx + 1) % ALERTS.length; show(idx); };
+  dialog.addEventListener('click', next);
+  dialog.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } });
+  show(0);
+</script>
+</body>
+</html>

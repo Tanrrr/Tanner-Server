@@ -1,0 +1,224 @@
+# Glances runs on the host network at :61208; Homepage reaches it via the LAN address.
+- Infra:
+    - Tanner-Server:
+        icon: linux.png
+        description: Debian 13 · i7-8700K · RTX 2080 Ti
+        widget:
+          type: glances
+          url: http://192.168.1.122:61208
+          version: 4
+          metric: info
+          chart: false
+    - AMP:
+        icon: amp.png
+        href: http://192.168.1.122:8080
+        description: Game server panel
+        siteMonitor: http://192.168.1.122:8080
+    - Tailscale:
+        icon: tailscale.png
+        href: https://login.tailscale.com/admin/machines
+        description: tanner-server · 100.119.251.118
+
+- Monitoring:
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        server: local
+        container: uptime-kuma
+        href: http://192.168.1.122:3001
+        description: Uptime monitoring, Discord alerts
+        widget:
+          type: uptimekuma
+          url: http://192.168.1.122:3001
+          slug: home
+    - Immich:
+        icon: immich.png
+        server: local
+        container: immich_server
+        href: http://192.168.1.122:2283
+        description: Photo backup
+        siteMonitor: http://192.168.1.122:2283
+        widget:
+          type: immich
+          url: http://192.168.1.122:2283
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2
+    - Jellyfin:
+        icon: jellyfin.png
+        server: local
+        container: jellyfin
+        href: http://192.168.1.122:8096
+        description: Media streaming
+        siteMonitor: http://192.168.1.122:8096
+        widget:
+          type: jellyfin
+          url: http://192.168.1.122:8096
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          version: 2
+          enableBlocks: true
+          enableNowPlaying: false
+
+- Tools:
+    - Vaultwarden:
+        icon: vaultwarden.png
+        href: https://your-server.your-tailnet.ts.net
+        description: Password manager (Bitwarden apps)
+        server: local
+        container: vaultwarden
+    - AdGuard Home:
+        icon: adguard-home.png
+        href: http://192.168.1.122:8053
+        description: Ad blocking for Tailscale devices
+        server: local
+        container: adguard
+    - Cockpit:
+        icon: cockpit.png
+        href: https://192.168.1.122:9090
+        description: Server admin, updates, logs, terminal
+    - File Browser:
+        icon: filebrowser.png
+        href: http://192.168.1.122:8086
+        description: Browse and upload to the hard drives
+        server: local
+        container: filebrowser
+
+- CPU:
+    - CPU Usage:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "cpu" }
+    - CPU by App:
+        widget:
+          type: iframe
+          name: breakdown-cpu
+          src: /images/breakdown.html?view=cpu
+          classes: h-17
+    - CPU per Core:
+        widget:
+          type: iframe
+          name: breakdown-cores
+          src: /images/breakdown.html?view=cores
+          classes: h-17
+    - Temperature:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "sensor:Package id 0" }
+
+- Memory:
+    - Memory Usage:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "memory" }
+    - Memory Breakdown:
+        widget:
+          type: iframe
+          name: breakdown-mem
+          src: /images/breakdown.html?view=mem
+          classes: h-17
+    - Top Processes:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "process" }
+
+- GPU:
+    - RTX 2080 Ti:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "gpu:nvidia0" }
+    - Containers:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "containers" }
+
+- Network & Storage:
+    - Network Usage:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "network:enp0s31f6" }
+    - HDD1 · Movies, Photos:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "fs:/mnt/hdd1" }
+    - HDD2 · TV Shows:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "fs:/mnt/hdd2" }
+    - HDD1 Activity:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "disk:{{HOMEPAGE_VAR_HDD1_DISK}}" }
+    - HDD2 Activity:
+        widget: { type: glances, url: "http://192.168.1.122:61208", version: 4, metric: "disk:{{HOMEPAGE_VAR_HDD2_DISK}}" }
+
+- Media:
+    - Jellyfin:
+        icon: jellyfin.png
+        server: local
+        container: jellyfin
+        href: http://192.168.1.122:8096
+        description: Movies and shows
+        widget:
+          type: jellyfin
+          url: http://192.168.1.122:8096
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          version: 2
+          enableBlocks: true
+          enableNowPlaying: true
+    - Immich:
+        icon: immich.png
+        server: local
+        container: immich_server
+        href: http://192.168.1.122:2283
+        description: Photos and videos
+        widget:
+          type: immich
+          url: http://192.168.1.122:2283
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2
+    - Jellystat:
+        icon: jellystat.png
+        href: http://192.168.1.122:3002
+        description: Jellyfin watch history and stats
+        server: local
+        container: jellystat
+    - File shares:
+        icon: mdi-folder-network-outline
+        href: smb://192.168.1.122/hdd1
+        description: Samba · hdd1, hdd2
+
+- Manga:
+    - Kavita:
+        icon: kavita.png
+        href: http://192.168.1.122:5000
+        description: Manga library and reader
+        server: local
+        container: kavita
+        siteMonitor: http://192.168.1.122:5000
+- Minecraft:
+    - Prominence II:
+        icon: minecraft.png
+        href: http://192.168.1.122:8080
+        description: tanner-server:25565
+        widget: { type: minecraft, url: "udp://192.168.1.122:25565" }
+    - Star Technology:
+        icon: minecraft.png
+        href: http://192.168.1.122:8080
+        description: tanner-server:25566
+        widget: { type: minecraft, url: "udp://192.168.1.122:25566" }
+    - Craft to Exile 2:
+        icon: minecraft.png
+        href: http://192.168.1.122:8080
+        description: tanner-server:25567
+        widget: { type: minecraft, url: "udp://192.168.1.122:25567" }
+
+- Other Games:
+    - CS2 Surf:
+        icon: counter-strike-2.png
+        href: http://192.168.1.122:8080
+        description: tanner-server:27016
+        widget:
+          type: gamedig
+          serverType: counterstrike2
+          url: udp://192.168.1.122:27016
+          fields: ["status", "players", "map", "ping"]
+    - Palworld:
+        icon: palworld.png
+        href: http://192.168.1.122:8080
+        description: tanner-server:8211
+        widget:
+          type: gamedig
+          serverType: palworld
+          url: udp://192.168.1.122:8211
+          fields: ["status", "players", "ping"]
+    - AMP:
+        icon: amp.png
+        href: http://192.168.1.122:8080
+        description: Start, stop and update servers
+        siteMonitor: http://192.168.1.122:8080
+
+- Network Diagram:
+    - Home network:
+        widget:
+          type: iframe
+          name: network
+          src: /images/network.html
+          classes: h-96

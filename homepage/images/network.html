@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network</title>
+<style>
+  html, body { margin: 0; background: #0c0c12; }
+  svg { display: block; width: 100%; height: auto; max-height: 100vh; }
+  text { fill: #e9e8ef; font: 11px system-ui, sans-serif; }
+  .sub { fill: #a3a1b3; font-size: 10px; }
+  .node { fill: #1d1d28; stroke: rgb(255 255 255 / .18); }
+  .eth { stroke: #8fd18f; stroke-width: 1.5; fill: none; }
+  .slow { stroke: #f0b13c; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+  .ts { stroke: #a98bff; stroke-width: 1.5; fill: none; stroke-dasharray: 3 4; }
+</style></head><body>
+<svg viewBox="0 0 1000 520" role="img" aria-label="Home network: router, Planet switch, Tanner-Server at 100 Mb/s, desktop at 1 Gb/s, phone over Tailscale">
+        <g>
+          <line class="eth" x1="300" y1="60" x2="330" y2="60"/><text x="340" y="64" class="sub">Ethernet 1 Gb/s</text>
+          <line class="slow" x1="300" y1="84" x2="330" y2="84"/><text x="340" y="88" class="sub">Ethernet 100 Mb/s</text>
+          <line class="ts" x1="300" y1="108" x2="330" y2="108"/><text x="340" y="112" class="sub">Tailscale</text>
+        </g>
+        <path class="eth" d="M500 92 V150"/>
+        <path class="slow" d="M500 196 C500 240 300 240 300 290"/>
+        <path class="eth" d="M500 196 C500 240 700 240 700 290"/>
+        <path class="ts" d="M300 340 C300 420 120 420 120 460" />
+        <path class="eth" d="M300 340 V380 H460 V410"/>
+        <rect class="node" x="430" y="50" width="140" height="42" rx="6"/><text x="500" y="70" text-anchor="middle">Router</text><text x="500" y="84" text-anchor="middle" class="sub">ISP gateway</text>
+        <rect class="node" x="420" y="150" width="160" height="46" rx="6"/><text x="500" y="170" text-anchor="middle">Planet GSW-2620HP</text><text x="500" y="185" text-anchor="middle" class="sub">24-port gigabit PoE switch</text>
+        <rect class="node" x="210" y="290" width="180" height="50" rx="6" style="stroke:#f0b13c"/><text x="300" y="310" text-anchor="middle">Tanner-Server</text><text x="300" y="326" text-anchor="middle" class="sub">192.168.1.122 · link 100 Mb/s</text>
+        <rect class="node" x="610" y="290" width="180" height="50" rx="6"/><text x="700" y="310" text-anchor="middle">Desktop PC</text><text x="700" y="326" text-anchor="middle" class="sub">1 Gb/s · Tailscale 100.115.77.83</text>
+        <rect class="node" x="40" y="460" width="160" height="44" rx="6"/><text x="120" y="479" text-anchor="middle">iPhone</text><text x="120" y="494" text-anchor="middle" class="sub">anywhere, via Tailscale</text>
+        <rect class="node" x="380" y="410" width="560" height="94" rx="6"/>
+        <text x="400" y="432">Services on Tanner-Server</text>
+        <text x="400" y="454" class="sub">Jellyfin :8096</text><text x="400" y="472" class="sub">Immich :2283</text><text x="400" y="490" class="sub">Uptime Kuma :3001</text>
+        <text x="560" y="454" class="sub">AMP :8080</text><text x="560" y="472" class="sub">Samba :445</text><text x="560" y="490" class="sub">Glances :61208</text>
+        <text x="720" y="454" class="sub">Prominence II :25565</text><text x="720" y="472" class="sub">Star Technology :25566</text><text x="720" y="490" class="sub">Craft to Exile 2 :25567</text>
+        <text x="860" y="454" class="sub">CS2 Surf :27016</text><text x="860" y="472" class="sub">Palworld :8211</text>
+      </svg>
+</body></html>

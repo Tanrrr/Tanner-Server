@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanner-Server · Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0f15;
+    --panel: #121821;
+    --panel-2: #171f2a;
+    --line: #222c3a;
+    --text: #e6edf5;
+    --muted: #93a1b3;
+    --accent: #5b93ff;
+    --ok: #34c77b;
+    --warn: #f2b43d;
+    --bad: #f25c5c;
+    --info: #7aa7ff;
+    --r: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color-scheme: dark; scrollbar-color: #2b3646 var(--bg); }
+  ::selection { background: rgb(91 147 255 / .35); }
+  body {
+    margin: 0; font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 20px;
+    color: var(--text); background: var(--bg);
+  }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .mono, .num { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  svg.lucide { width: 16px; height: 16px; stroke-width: 2; flex: none; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .host { display: flex; align-items: center; gap: 12px; }
+  .host h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgb(52 199 123 / .18); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 13px;
+  }
+  .chip b { color: var(--text); font-weight: 500; }
+  .chip.mock { color: var(--warn); border-color: rgb(242 180 61 / .35); }
+
+  /* Alerts */
+  .alerts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .alert {
+    display: grid; grid-template-columns: 16px 1fr; gap: 10px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  }
+  .alert strong { display: block; font-weight: 500; }
+  .alert span { color: var(--muted); }
+  .alert.bad { background: rgb(242 92 92 / .08); border-color: rgb(242 92 92 / .35); }
+  .alert.bad svg { color: var(--bad); }
+  .alert.warn svg { color: var(--warn); }
+  .alert.info svg { color: var(--info); }
+  .alert.ok svg { color: var(--ok); }
+
+  /* Panels */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+  .panel > header { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px 0; }
+  .panel h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .panel .hint { color: var(--muted); font-size: 13px; }
+
+  /* Resources */
+  .res { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .meter { padding: 14px 16px 16px; display: grid; gap: 8px; }
+  .meter + .meter { border-left: 1px solid var(--line); }
+  .meter .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .meter .label { color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .meter .val { font-size: 20px; line-height: 24px; font-weight: 500; white-space: nowrap; }
+  .meter .detail { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; }
+  .track { height: 6px; border-radius: 999px; background: #1d2633; overflow: hidden; }
+  .track > i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--accent); border-radius: inherit; }
+  .track.warn > i { background: var(--warn); }
+  .track.bad > i { background: var(--bad); }
+  .up { color: var(--warn); }
+  .downd { color: var(--ok); }
+
+  .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: start; }
+
+  /* Services */
+  .services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-top: 1px solid var(--line); margin-top: 14px; border-radius: 0 0 var(--r) var(--r); overflow: hidden; }
+  .svc { background: var(--panel); padding: 14px 16px; display: grid; gap: 10px; transition: background .15s ease-out; }
+  .svc:hover { background: var(--panel-2); }
+  .svc .row1 { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: #1b2430; flex: none; }
+  .logo i { width: 16px; height: 16px; background: var(--c); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+  .logo svg { color: var(--c); }
+  .svc .name { font-weight: 500; }
+  .svc .url { color: var(--muted); font-size: 12px; }
+  .svc .open { margin-left: auto; color: var(--muted); opacity: 0; transition: opacity .15s ease-out; }
+  .svc:hover .open, .svc:focus-visible .open { opacity: 1; }
+  .svc .row2 { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgb(52 199 123 / .12); color: #6fe0a3; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.warn { background: rgb(242 180 61 / .12); color: var(--warn); }
+  .pill.bad { background: rgb(242 92 92 / .12); color: #ff8a8a; }
+  .pill.off { background: #1d2633; color: var(--muted); }
+
+  /* Storage */
+  .drives { padding: 6px 16px 16px; display: grid; }
+  .drive { display: grid; gap: 6px; padding: 12px 0; }
+  .drive + .drive { border-top: 1px solid var(--line); }
+  .drive .head { display: flex; justify-content: space-between; gap: 8px; }
+  .drive .sub { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; }
+
+  /* Games */
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--panel-2); }
+  .game { display: flex; align-items: center; gap: 10px; }
+  .game small { display: block; color: var(--muted); font-size: 12px; }
+  .players { display: grid; gap: 6px; min-width: 140px; }
+  .players .who { color: #9ec0ff; font-size: 12px; }
+  .addr { display: inline-flex; align-items: center; gap: 8px; }
+  .copy {
+    font: inherit; font-size: 12px; color: var(--text); background: #1d2633; border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 8px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
+  }
+  .copy:hover { background: #243042; }
+  .copy.done { color: var(--ok); border-color: rgb(52 199 123 / .4); }
+  .copy:disabled { opacity: .45; cursor: not-allowed; }
+  .copy svg { width: 14px; height: 14px; }
+
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 8px 0 24px; }
+
+  @media (max-width: 1000px) {
+    .alerts { grid-template-columns: 1fr 1fr; }
+    .res { grid-template-columns: 1fr 1fr; }
+    .meter:nth-child(3) { border-left: 0; }
+    .meter:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .grid2 { grid-template-columns: 1fr; }
+    .services { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .page { padding: 16px 12px; gap: 16px; }
+    .alerts { grid-template-columns: 1fr; }
+    .services { grid-template-columns: 1fr; }
+    .res { grid-template-columns: 1fr; }
+    .meter + .meter { border-left: 0; border-top: 1px solid var(--line); }
+    .svc .open { opacity: 1; }
+    thead { display: none; }
+    table, tbody, tr, td { display: block; }
+    tr { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    tr:last-child { border-bottom: 0; }
+    td { padding: 0; border: 0; }
+    td.c-players { grid-column: 1 / -1; }
+    td.c-addr { grid-column: 1 / -1; }
+    tbody tr:hover td { background: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="host">
+      <span class="dot" aria-hidden="true"></span>
+      <h1>Tanner-Server</h1>
+      <span class="chip">up <b class="num">2h 14m</b></span>
+    </div>
+    <div class="chips">
+      <span class="chip"><i data-lucide="house"></i>LAN <b class="mono">192.168.1.122</b></span>
+      <span class="chip"><i data-lucide="globe-lock"></i>Tailscale <b class="mono">tanner-server</b></span>
+      <span class="chip mock" title="Placeholder numbers, not live readings"><i data-lucide="flask-conical"></i>Mock data</span>
+    </div>
+  </header>
+
+  <section class="alerts" aria-label="Needs attention">
+    <div class="alert bad"><i data-lucide="circle-x"></i><div><strong>Palworld is stopped</strong><span>Start it from the AMP panel.</span></div></div>
+    <div class="alert warn"><i data-lucide="cpu"></i><div><strong>Immich is busy</strong><span>GPU 42% · face queue 1,284</span></div></div>
+    <div class="alert warn"><i data-lucide="network"></i><div><strong>Link at 100 Mb/s</strong><span>Onboard port fault · adapter on order</span></div></div>
+    <div class="alert info"><i data-lucide="users"></i><div><strong>2 friends online</strong><span>Dakota, Ricky · Craft to Exile 2</span></div></div>
+  </section>
+
+  <section class="panel" aria-label="Resources">
+    <div class="res">
+      <div class="meter">
+        <div class="head"><span class="label"><i data-lucide="cpu"></i>CPU</span><span class="val num">38%</span></div>
+        <div class="track"><i style="--v:.38"></i></div>
+        <div class="detail"><span>i7-8700K · 12 threads</span><span class="num up">+3</span></div>
+      </div>
+      <div class="meter">
+        <div class="head"><span class="label"><i data-lucide="circuit-board"></i>GPU</span><span class="val num">42%</span></div>
+        <div class="track"><i style="--v:.42"></i></div>
+        <div class="detail"><span>RTX 2080 Ti · 4.0 / 11 GB</span><span class="num up">+12</span></div>
+      </div>
+      <div class="meter">
+        <div class="head"><span class="label"><i data-lucide="memory-stick"></i>Memory</span><span class="val num">11.2 GB</span></div>
+        <div class="track"><i style="--v:.36"></i></div>
+        <div class="detail"><span>of 31 GB</span><span class="num up">+0.4</span></div>
+      </div>
+      <div class="meter">
+        <div class="head"><span class="label"><i data-lucide="arrow-down-up"></i>Network</span><span class="val num">61 Mb/s</span></div>
+        <div class="track warn"><i style="--v:.61"></i></div>
+        <div class="detail"><span>of 100 Mb/s link</span><span class="num up">+18</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel" aria-labelledby="svc-h">
+      <header><h2 id="svc-h">Services</h2><span class="hint">8 of 9 healthy</span></header>
+      <div class="services">
+        <a class="svc" href="http://192.168.1.122:8096">
+          <div class="row1"><span class="logo"><i style="--c:#aa5cc3;--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/jellyfin.svg)"></i></span><div><div class="name">Jellyfin</div><div class="url mono">:8096</div></div><i class="open" data-lucide="arrow-up-right"></i></div>
+          <div class="row2"><span class="pill">Up</span><span>1 streaming</span></div>
+        </a>
+        <a class="svc" href="http://192.168.1.122:2283">
+          <div class="row1"><span class="logo"><i style="--c:#4250af;--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/immich.svg)"></i></span><div><div class="name">Immich</div><div class="url mono">:2283</div></div><i class="open" data-lucide="arrow-up-right"></i></div>
+          <div class="row2"><span class="pill warn">Busy</span><span>phone backup running</span></div>
+        </a>
+        <a class="svc" href="http://192.168.1.122:3001">
+          <div class="row1"><span class="logo"><i style="--c:#5cdd8b;--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/uptimekuma.svg)"></i></span><div><div class="name">Uptime Kuma</div><div class="url mono">:3001</div></div><i class="open" data-lucide="arrow-up-right"></i></div>
+          <div class="row2"><span class="pill">Up</span><span>9 / 9 monitors</span></div>
+        </a>
+        <a class="svc" href="http://192.168.1.122:8080">
+          <div class="row1"><span class="logo"><i data-lucide="gamepad-2" style="--c:#f08030"></i></span><div><div class="name">AMP</div><div class="url mono">:8080</div></div><i class="open" data-lucide="arrow-up-right"></i></div>
+          <div class="row2"><span class="pill">Up</span><span>4 of 5 instances</span></div>
+        </a>
+        <a class="svc" href="smb://192.168.1.122/hdd1">
+          <div class="row1"><span class="logo"><i data-lucide="folder-tree" style="--c:#f8c048"></i></span><div><div class="name">File shares</div><div class="url mono">smb://hdd1 · hdd2</div></div><i class="open" data-lucide="arrow-up-right"></i></div>
+          <div class="row2"><span class="pill">Up</span><span>2 shares</span></div>
+        </a>
+        <a class="svc" href="https://login.tailscale.com/admin/machines">
+          <div class="row1"><span class="logo"><i style="--c:#e6edf5;--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/tailscale.svg)"></i></span><div><div class="name">Tailscale</div><div class="url mono">100.119.251.118</div></div><i class="open" data-lucide="arrow-up-right"></i></div>
+          <div class="row2"><span class="pill">Up</span><span>2 devices</span></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="disk-h">
+      <header><h2 id="disk-h">Storage</h2><span class="hint">3 drives</span></header>
+      <div class="drives">
+        <div class="drive">
+          <div class="head"><span>System SSD</span><span class="num">138 / 435 GB</span></div>
+          <div class="track"><i style="--v:.32"></i></div>
+          <div class="sub"><span>Samsung 860 EVO</span><span class="num">32%</span></div>
+        </div>
+        <div class="drive">
+          <div class="head"><span>HDD1 · Movies, Photos</span><span class="num">151 / 932 GB</span></div>
+          <div class="track"><i style="--v:.16"></i></div>
+          <div class="sub"><span>1 TB · old, slow writes</span><span class="num up">+62 GB today</span></div>
+        </div>
+        <div class="drive">
+          <div class="head"><span>HDD2 · TV Shows</span><span class="num">282 / 1,863 GB</span></div>
+          <div class="track"><i style="--v:.15"></i></div>
+          <div class="sub"><span>2 TB</span><span class="num">15%</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="games-h">
+    <header><h2 id="games-h">Game servers</h2><span class="hint">via AMP · 4 of 5 running</span></header>
+    <table>
+      <thead><tr><th>Server</th><th>Status</th><th>Players</th><th>Address</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><div class="game"><span class="logo"><i data-lucide="swords" style="--c:#c8d0e0"></i></span><div>Craft to Exile 2<small>Minecraft modpack</small></div></div></td>
+          <td><span class="pill">Running</span></td>
+          <td class="c-players"><div class="players"><div class="track"><i style="--v:.2"></i></div><span class="who num">2 / 10 · Dakota, Ricky</span></div></td>
+          <td class="c-addr"><span class="addr"><span class="mono">tanner-server:25565</span><button class="copy" data-copy="tanner-server:25565"><i data-lucide="copy"></i>Copy</button></span></td>
+        </tr>
+        <tr>
+          <td><div class="game"><span class="logo"><i data-lucide="star" style="--c:#f8d038"></i></span><div>Star Technology<small>Minecraft modpack</small></div></div></td>
+          <td><span class="pill">Running</span></td>
+          <td class="c-players"><div class="players"><div class="track"><i style="--v:0"></i></div><span class="num" style="color:var(--muted);font-size:12px">0 / 10</span></div></td>
+          <td class="c-addr"><span class="addr"><span class="mono">tanner-server:25566</span><button class="copy" data-copy="tanner-server:25566"><i data-lucide="copy"></i>Copy</button></span></td>
+        </tr>
+        <tr>
+          <td><div class="game"><span class="logo"><i data-lucide="pickaxe" style="--c:#58c838"></i></span><div>Prominence II<small>Minecraft modpack</small></div></div></td>
+          <td><span class="pill">Running</span></td>
+          <td class="c-players"><div class="players"><div class="track"><i style="--v:0"></i></div><span class="num" style="color:var(--muted);font-size:12px">0 / 10</span></div></td>
+          <td class="c-addr"><span class="addr"><span class="mono">tanner-server:25567</span><button class="copy" data-copy="tanner-server:25567"><i data-lucide="copy"></i>Copy</button></span></td>
+        </tr>
+        <tr>
+          <td><div class="game"><span class="logo"><i data-lucide="crosshair" style="--c:#48b0f8"></i></span><div>CS2 Surf<small>Counter-Strike 2</small></div></div></td>
+          <td><span class="pill">Running</span></td>
+          <td class="c-players"><div class="players"><div class="track"><i style="--v:0"></i></div><span class="num" style="color:var(--muted);font-size:12px">0 / 32</span></div></td>
+          <td class="c-addr"><span class="addr"><span class="mono">tanner-server:27016</span><button class="copy" data-copy="tanner-server:27016"><i data-lucide="copy"></i>Copy</button></span></td>
+        </tr>
+        <tr>
+          <td><div class="game"><span class="logo"><i data-lucide="paw-print" style="--c:#f0a0b0"></i></span><div>Palworld<small>Dedicated server</small></div></div></td>
+          <td><span class="pill bad">Stopped</span></td>
+          <td class="c-players"><div class="players"><div class="track"><i style="--v:0"></i></div><span class="num" style="color:var(--muted);font-size:12px">offline</span></div></td>
+          <td class="c-addr"><span class="addr"><span class="mono" style="color:var(--muted)">tanner-server:8211</span><button class="copy" disabled><i data-lucide="copy"></i>Copy</button></span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>Mock data · updated <span class="num" id="clock">--:--</span></footer>
+</div>
+<script>
+  lucide.createIcons();
+  // Lucide icons placed inside .logo pick up the per-tile colour.
+  document.querySelectorAll('.logo > svg').forEach(s => s.style.color = s.getAttribute('style')?.match(/--c:([^;]+)/)?.[1] || '');
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const label = b.lastChild;
+    try { await navigator.clipboard.writeText(b.dataset.copy); label.textContent = 'Copied'; }
+    catch { label.textContent = 'Copy failed'; }
+    b.classList.add('done');
+    setTimeout(() => { label.textContent = 'Copy'; b.classList.remove('done'); }, 1600);
+  }));
+  const clock = document.getElementById('clock');
+  clock.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+</script>
+</body>
+</html>

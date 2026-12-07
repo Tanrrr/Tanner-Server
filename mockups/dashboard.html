@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanner-Server</title>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --panel: rgb(28 28 38 / .62);
+    --panel-solid: #1c1c26;
+    --panel-2: rgb(40 40 54 / .55);
+    --edge: rgb(255 255 255 / .07);
+    --text: #e9e8ef;
+    --muted: #a3a1b3;
+    --faint: #9290a6;
+    --ok: #2cc79a;
+    --warn: #f0b13c;
+    --bad: #f0605a;
+    --chart-fill: rgb(214 212 230 / .16);
+    --chart-line: rgb(214 212 230 / .55);
+    --icons: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0f0e16; color-scheme: dark; scrollbar-color: #3a384c transparent; }
+  ::selection { background: rgb(160 140 255 / .35); }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font: 13px/18px system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Wallpaper: dark foliage photo, shifted to violet and pushed down so panels read on top */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -2;
+    background: url("https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?w=1920&q=70&auto=format") center / cover;
+    filter: hue-rotate(150deg) saturate(.9) brightness(.42);
+  }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: rgb(14 12 24 / .35); }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid #b9a8ff; outline-offset: 2px; border-radius: 4px; }
+  svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+
+  .page { max-width: 1320px; margin: 0 auto; padding: 18px 20px 40px; }
+  .glass { background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 2px 10px rgb(0 0 0 / .25); }
+
+  /* Top bar */
+  .topbar { display: flex; align-items: center; gap: 22px; padding: 4px 4px 16px; }
+  .mark { width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid #d9d6ea; transform: rotate(45deg); border-radius: 6px; flex: none; }
+  .mark svg { transform: rotate(-45deg); width: 18px; height: 18px; color: #d9d6ea; }
+  .res { display: flex; gap: 18px; }
+  .res-item { display: grid; grid-template-columns: 16px auto; column-gap: 8px; align-items: center; min-width: 110px; }
+  .res-item svg { grid-row: span 2; color: var(--muted); }
+  .res-item .vals { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--muted); }
+  .res-item .vals b { color: var(--text); font-weight: 500; }
+  .mini { height: 3px; background: rgb(255 255 255 / .12); border-radius: 2px; margin-top: 4px; }
+  .mini i { display: block; height: 100%; width: calc(var(--v) * 100%); background: #cfcbe2; border-radius: inherit; }
+  .divider { width: 2px; height: 28px; background: rgb(255 255 255 / .6); border-radius: 1px; }
+  .when { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+  .when .date { font-size: 14px; color: var(--muted); }
+  .when .clock { font-size: 28px; line-height: 32px; font-weight: 500; letter-spacing: .02em; }
+  .search { flex: 1; display: flex; min-width: 160px; }
+  .search input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: rgb(255 255 255 / .06); border: 1px solid var(--edge); border-right: 0; border-radius: 5px 0 0 5px; padding: 6px 10px; }
+  .search input::placeholder { color: var(--faint); }
+  .search button { font: inherit; font-weight: 600; color: var(--text); background: rgb(255 255 255 / .1); border: 1px solid var(--edge); border-radius: 0 5px 5px 0; padding: 0 12px; cursor: pointer; }
+  .host { text-align: right; white-space: nowrap; }
+  .host b { font-weight: 500; }
+  .host div:last-child { color: var(--muted); font-size: 11px; }
+
+  /* Tabs */
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin-bottom: 18px; }
+  .tab { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; border-radius: 4px; padding: 7px 0; cursor: pointer; }
+  .tab:hover { color: var(--text); background: rgb(255 255 255 / .04); }
+  .tab[aria-selected="true"] { color: var(--text); background: rgb(255 255 255 / .1); }
+  .view[hidden] { display: none; }
+
+  /* Sections */
+  .sec-h { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 24px; font-weight: 500; margin: 0 0 8px; }
+  .sec-h svg { color: var(--muted); width: 18px; height: 18px; }
+  .sec-h img { width: 20px; height: 20px; }
+  .sec { margin-bottom: 18px; }
+  .cards { display: grid; gap: 8px; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c4 { grid-template-columns: repeat(4, 1fr); }
+
+  /* Service card */
+  .card { position: relative; padding: 10px 12px 10px; display: grid; gap: 10px; transition: background .15s ease-out; }
+  a.card:hover { background: rgb(38 38 52 / .72); }
+  .card .head { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; padding-right: 16px; }
+  .card .head img { width: 28px; height: 28px; object-fit: contain; }
+  .card .name { font-weight: 500; font-size: 13px; }
+  .card .desc { color: var(--muted); font-size: 12px; line-height: 16px; }
+  .card .dot { position: absolute; top: 12px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .card .dot.warn { background: var(--warn); } .card .dot.bad { background: var(--bad); }
+  .stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: rgb(255 255 255 / .035); border-radius: 4px; padding: 6px 4px; text-align: center; }
+  .stats div { display: grid; }
+  .stats b { font-weight: 400; font-size: 12px; }
+  .stats span { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text); }
+  .card .foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .card .foot .ok::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+
+  /* Graph panels (Glances-style) */
+  .graph-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gcol { display: grid; gap: 8px; align-content: start; }
+  .gcol-h { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; margin: 2px 0; }
+  .gcol-h img { width: 20px; height: 20px; }
+  .graph { position: relative; height: 128px; overflow: hidden; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; }
+  .graph .t { font-weight: 500; position: relative; z-index: 1; display: flex; justify-content: space-between; }
+  .graph .t small { font-weight: 400; color: var(--muted); font-size: 10px; }
+  .graph svg.chart { position: absolute; inset: 34px 0 0 0; width: 100%; height: calc(100% - 34px); }
+  .graph .b { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: end; font-size: 12px; color: var(--muted); }
+  .graph .b b { color: var(--text); font-weight: 600; }
+  .graph.info { height: auto; min-height: 92px; }
+  .info-rows { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .info-rows .r { text-align: right; }
+  .info-rows .r b { color: var(--text); font-weight: 500; margin-left: 12px; }
+  .graph.warn svg.chart path.f { fill: rgb(240 177 60 / .18); } .graph.warn svg.chart path.l { stroke: rgb(240 177 60 / .7); }
+
+  /* Lists */
+  .list { padding: 10px 12px; }
+  .list h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; }
+  .li { display: grid; grid-template-columns: 56px 10px 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
+  .li .d { color: var(--muted); }
+  .li .p { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .li .p.v { background: #a98bff; }
+  .li .m { color: var(--muted); }
+
+  /* Network diagram */
+  .net { padding: 0; overflow: hidden; }
+  .net .bar-h { padding: 8px 12px; border-bottom: 1px solid var(--edge); color: var(--muted); }
+  .net svg { display: block; width: 100%; height: auto; background: #0c0c12; }
+  .net text { fill: #e9e8ef; font: 11px system-ui, sans-serif; }
+  .net .sub { fill: #a3a1b3; font-size: 10px; }
+  .net .node { fill: #1d1d28; stroke: rgb(255 255 255 / .18); }
+  .net .eth { stroke: #8fd18f; stroke-width: 1.5; fill: none; }
+  .net .slow { stroke: #f0b13c; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+  .net .ts { stroke: #a98bff; stroke-width: 1.5; fill: none; stroke-dasharray: 3 4; }
+
+  .mock { color: var(--warn); }
+  footer { color: var(--faint); font-size: 12px; text-align: center; margin-top: 8px; }
+
+  @media (max-width: 1100px) {
+    .res { display: none; }
+    .c4 { grid-template-columns: repeat(2, 1fr); }
+    .graph-cols { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 720px) {
+    .page { padding: 12px 10px 32px; }
+    .topbar { flex-wrap: wrap; gap: 12px; }
+    .divider, .host { display: none; }
+    .search { flex-basis: 100%; order: 3; }
+    .tabs { grid-template-columns: repeat(4, auto); overflow-x: auto; }
+    .tab { padding: 7px 10px; }
+    .c3, .c4, .graph-cols { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="mark" aria-hidden="true"><i data-lucide="server"></i></div>
+    <div class="res" aria-label="Server resources">
+      <div class="res-item"><i data-lucide="cpu"></i><div class="vals"><b id="top-cpu">38%</b><span>CPU</span></div><div class="mini"><i id="top-cpu-bar" style="--v:.38"></i></div></div>
+      <div class="res-item"><i data-lucide="memory-stick"></i><div class="vals"><b>19.8 GiB</b><span>Free</span></div><div class="mini"><i style="--v:.36"></i></div></div>
+      <div class="res-item"><i data-lucide="thermometer"></i><div class="vals"><b id="top-temp">54.3°C</b><span>Temp</span></div><div class="mini"><i style="--v:.54"></i></div></div>
+    </div>
+    <span class="divider" aria-hidden="true"></span>
+    <div class="when"><span class="date" id="date"></span><span class="clock" id="clock">--:--</span></div>
+    <form class="search" action="https://www.google.com/search" target="_blank">
+      <input name="q" placeholder="Search..." aria-label="Search the web">
+      <button type="submit" aria-label="Search">G</button>
+    </form>
+    <div class="host"><b>tanner-server</b><div>up 2h 14m · <span class="mock">mock data</span></div></div>
+  </header>
+
+  <nav class="tabs glass" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-view="cc">Command Center</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="media">Media Center</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="games">Game Servers</button>
+    <button class="tab" role="tab" aria-selected="false" data-view="net">Network Layout</button>
+  </nav>
+
+  <!-- COMMAND CENTER -->
+  <main class="view" id="cc">
+    <section class="sec">
+      <h2 class="sec-h"><i data-lucide="server"></i>Infra</h2>
+      <div class="cards c3">
+        <div class="card glass">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/linux.png" alt=""><div><div class="name">Tanner-Server</div><div class="desc">Debian 13 · i7-8700K · RTX 2080 Ti</div></div></div>
+          <span class="dot"></span>
+          <div class="stats"><div><b id="load">1.42</b><span>System load</span></div><div><b>2h 14m</b><span>Uptime</span></div><div><b>1</b><span>Alerts</span></div></div>
+          <div class="foot"><span class="ok">link 100 Mb/s · port fault</span><span>3 drives · 571 GB / 3.2 TB</span></div>
+        </div>
+        <a class="card glass" href="http://192.168.1.122:8080">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/amp.png" alt=""><div><div class="name">AMP</div><div class="desc">Game server panel</div></div></div>
+          <span class="dot"></span>
+          <div class="stats"><div><b>4 / 5</b><span>Instances</span></div><div><b>2</b><span>Players</span></div><div><b>9%</b><span>CPU</span></div><div><b>6.1 GB</b><span>Mem</span></div></div>
+        </a>
+        <a class="card glass" href="https://login.tailscale.com/admin/machines">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/tailscale.png" alt=""><div><div class="name">Tailscale</div><div class="desc">Remote access</div></div></div>
+          <span class="dot"></span>
+          <div class="stats"><div><b>2</b><span>Devices</span></div><div><b>100.119.251.118</b><span>Address</span></div><div><b>direct</b><span>Route</span></div></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2 class="sec-h"><i data-lucide="eye"></i>Monitoring</h2>
+      <div class="cards c4">
+        <a class="card glass" href="http://192.168.1.122:3001">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/uptime-kuma.png" alt=""><div><div class="name">Uptime Kuma</div><div class="desc">Uptime monitoring, Discord alerts</div></div></div>
+          <span class="dot"></span>
+          <div class="stats"><div><b>9</b><span>Sites up</span></div><div><b>0</b><span>Sites down</span></div><div><b>100%</b><span>Uptime</span></div></div>
+        </a>
+        <a class="card glass" href="http://192.168.1.122:2283">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/immich.png" alt=""><div><div class="name">Immich</div><div class="desc">Photo backup</div></div></div>
+          <span class="dot warn"></span>
+          <div class="stats"><div><b>4,716</b><span>Photos</span></div><div><b>155</b><span>Videos</span></div><div><b>1,284</b><span>Queue</span></div></div>
+        </a>
+        <a class="card glass" href="http://192.168.1.122:8096">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jellyfin.png" alt=""><div><div class="name">Jellyfin</div><div class="desc">Media streaming</div></div></div>
+          <span class="dot"></span>
+          <div class="stats"><div><b>1</b><span>Streams</span></div><div><b>1</b><span>Transcoding</span></div><div><b>NVENC</b><span>Encoder</span></div></div>
+        </a>
+        <div class="card glass">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/nvidia.png" alt=""><div><div class="name">RTX 2080 Ti</div><div class="desc">Shared by Jellyfin and Immich</div></div></div>
+          <span class="dot"></span>
+          <div class="stats"><div><b id="gpu-card">42%</b><span>Load</span></div><div><b>4.0 GB</b><span>VRAM</span></div><div><b>61°C</b><span>Temp</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="graph-cols" aria-label="Live graphs">
+      <div class="gcol">
+        <div class="gcol-h"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/glances.png" alt="">Host</div>
+        <div class="graph info glass"><div class="t">Info <small>Intel Core i7-8700K @ 3.70GHz</small></div>
+          <div class="info-rows"><div>Debian GNU/Linux 13<br>6.12.95+deb13-amd64<br>tanner-server</div><div class="r"><div>CPU<b data-live="cpu-pct">38%</b></div><div>Mem<b>36%</b></div><div>Swap<b>0%</b></div></div></div></div>
+        <div class="graph glass" data-chart="cpu" data-base="38" data-vol="9"><div class="t">CPU Usage</div><div class="b"><span>i7-8700K · 6 cores / 12 threads</span><b><span data-val></span>% Used</b></div></div>
+        <div class="graph glass" data-chart="mem" data-base="36" data-vol="2"><div class="t">Memory Usage</div><div class="b"><span>19.8 GiB Free<br>31 GiB Total</span><b>11.2 GiB Used</b></div></div>
+        <div class="graph glass" data-chart="temp" data-base="54" data-vol="3" data-max="100"><div class="t">Temperature</div><div class="b"><span>Warn 80 C<br>Crit 100 C</span><b>CPU <span data-val></span> C</b></div></div>
+      </div>
+      <div class="gcol">
+        <div class="gcol-h"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/nvidia.png" alt="">GPU</div>
+        <div class="graph glass" data-chart="gpu" data-base="42" data-vol="14"><div class="t">GPU Usage</div><div class="b"><span>RTX 2080 Ti · Immich AI, Jellyfin</span><b><span data-val></span>% Used</b></div></div>
+        <div class="graph glass" data-chart="vram" data-base="37" data-vol="3"><div class="t">VRAM</div><div class="b"><span>7.0 GiB Free<br>11 GiB Total</span><b>4.0 GiB Used</b></div></div>
+        <div class="graph glass" data-chart="nvenc" data-base="18" data-vol="10"><div class="t">Encoder (NVENC)</div><div class="b"><span>1 Jellyfin transcode</span><b><span data-val></span>% Used</b></div></div>
+        <div class="graph glass" data-chart="gtemp" data-base="61" data-vol="3" data-max="100"><div class="t">GPU Temperature</div><div class="b"><span>Slowdown 88 C</span><b>TEMP <span data-val></span> C</b></div></div>
+      </div>
+      <div class="gcol">
+        <div class="gcol-h"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/linux.png" alt="">Network &amp; Disks</div>
+        <div class="graph glass warn" data-chart="net" data-base="61" data-vol="22"><div class="t">Network Usage <small>link capped at 100 Mb/s</small></div><div class="b"><span>enp0s31f6<br><span data-val></span> Mbit/s RX</span><b>4.2 Mbit/s TX</b></div></div>
+        <div class="graph glass" data-chart="hdd1" data-base="30" data-vol="25"><div class="t">HDD1 Activity <small>/mnt/hdd1</small></div><div class="b"><span>151 / 932 GB · Movies, Photos</span><b><span data-val></span> MB/s Write</b></div></div>
+        <div class="graph glass" data-chart="hdd2" data-base="8" data-vol="6"><div class="t">HDD2 Activity <small>/mnt/hdd2</small></div><div class="b"><span>282 / 1,863 GB · TV Shows</span><b><span data-val></span> MB/s Read</b></div></div>
+        <div class="graph glass" data-chart="ssd" data-base="12" data-vol="8"><div class="t">SSD Activity <small>/</small></div><div class="b"><span>138 / 435 GB · System</span><b><span data-val></span> MB/s</b></div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MEDIA -->
+  <main class="view" id="media" hidden>
+    <section class="sec">
+      <h2 class="sec-h"><i data-lucide="clapperboard"></i>Media</h2>
+      <div class="cards c3">
+        <a class="card glass" href="http://192.168.1.122:8096">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/jellyfin.png" alt=""><div><div class="name">Jellyfin</div><div class="desc">Movies and shows</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>23</b><span>Movies</span></div><div><b>1</b><span>Series</span></div><div><b>1,124</b><span>Episodes</span></div><div><b>1</b><span>Streams</span></div></div>
+        </a>
+        <a class="card glass" href="http://192.168.1.122:2283">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/immich.png" alt=""><div><div class="name">Immich</div><div class="desc">Photos and videos</div></div></div><span class="dot warn"></span>
+          <div class="stats"><div><b>4,716</b><span>Photos</span></div><div><b>155</b><span>Videos</span></div><div><b>62 GB</b><span>Storage</span></div><div><b>1</b><span>Users</span></div></div>
+        </a>
+        <a class="card glass" href="smb://192.168.1.122/hdd1">
+          <div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/linux.png" alt=""><div><div class="name">File shares</div><div class="desc">Samba · hdd1, hdd2</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>2</b><span>Shares</span></div><div><b>2.7 TB</b><span>Free</span></div><div><b>0</b><span>Clients</span></div></div>
+        </a>
+      </div>
+    </section>
+    <section class="graph-cols">
+      <div class="gcol">
+        <div class="graph glass" data-chart="streams" data-base="40" data-vol="20"><div class="t">Jellyfin Bandwidth</div><div class="b"><span>1 stream · NVENC transcode</span><b><span data-val></span> Mbit/s</b></div></div>
+        <div class="graph glass" data-chart="queue" data-base="70" data-vol="5"><div class="t">Immich Queue</div><div class="b"><span>Face detection, smart search</span><b>1,284 left</b></div></div>
+      </div>
+      <div class="list glass">
+        <h3>Recently added</h3>
+        <div class="li"><span class="d">Oct 22</span><span class="p v"></span><span>One Pace · Egghead arc</span><span class="m">Shows</span></div>
+        <div class="li"><span class="d">Oct 22</span><span class="p"></span><span>Dragon Ball Super: Super Hero</span><span class="m">4K</span></div>
+        <div class="li"><span class="d">Oct 22</span><span class="p"></span><span>Dragon Ball Super: Broly</span><span class="m">1080p</span></div>
+        <div class="li"><span class="d">Oct 22</span><span class="p"></span><span>Haikyu!! The Dumpster Battle</span><span class="m">1080p</span></div>
+        <div class="li"><span class="d">Oct 22</span><span class="p"></span><span>A Silent Voice</span><span class="m">1080p</span></div>
+        <div class="li"><span class="d">Oct 22</span><span class="p"></span><span>Horimiya: Supercut</span><span class="m">1080p</span></div>
+      </div>
+      <div class="list glass">
+        <h3>Photo backup</h3>
+        <div class="li"><span class="d">today</span><span class="p v"></span><span>iPhone backup running</span><span class="m">Immich app</span></div>
+        <div class="li"><span class="d">today</span><span class="p"></span><span>5,553 photos from PC Pictures</span><span class="m">60 albums</span></div>
+        <div class="li"><span class="d">today</span><span class="p"></span><span>416 schoolwork shots trashed</span><span class="m">30-day trash</span></div>
+        <div class="li"><span class="d">today</span><span class="p"></span><span>2,670 screenshots sorted</span><span class="m">12 albums</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- GAMES -->
+  <main class="view" id="games" hidden>
+    <section class="sec">
+      <h2 class="sec-h"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/minecraft.png" alt="">Minecraft</h2>
+      <div class="cards c3">
+        <div class="card glass"><div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/minecraft.png" alt=""><div><div class="name">Craft to Exile 2</div><div class="desc">tanner-server:25567 · Dakota, Ricky</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>2 / 10</b><span>Players</span></div><div><b>1.20.1</b><span>Version</span></div><div><b>19.8</b><span>TPS</span></div></div></div>
+        <div class="card glass"><div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/minecraft.png" alt=""><div><div class="name">Star Technology</div><div class="desc">tanner-server:25566</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>0 / 10</b><span>Players</span></div><div><b>1.20.1</b><span>Version</span></div><div><b>20.0</b><span>TPS</span></div></div></div>
+        <div class="card glass"><div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/minecraft.png" alt=""><div><div class="name">Prominence II</div><div class="desc">tanner-server:25565</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>0 / 10</b><span>Players</span></div><div><b>1.20.1</b><span>Version</span></div><div><b>20.0</b><span>TPS</span></div></div></div>
+      </div>
+    </section>
+    <section class="sec">
+      <h2 class="sec-h"><i data-lucide="gamepad-2"></i>Other games</h2>
+      <div class="cards c3">
+        <div class="card glass"><div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/counter-strike-2.png" alt=""><div><div class="name">CS2 Surf</div><div class="desc">tanner-server:27016</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>0 / 32</b><span>Players</span></div><div><b>surf_beginner</b><span>Map</span></div><div><b>4 ms</b><span>Ping</span></div></div></div>
+        <div class="card glass"><div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/palworld.png" alt=""><div><div class="name">Palworld</div><div class="desc">tanner-server:8211 · stopped in AMP</div></div></div><span class="dot bad"></span>
+          <div class="stats"><div><b>—</b><span>Players</span></div><div><b>offline</b><span>Status</span></div><div><b>—</b><span>Ping</span></div></div></div>
+        <a class="card glass" href="http://192.168.1.122:8080"><div class="head"><img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/amp.png" alt=""><div><div class="name">AMP</div><div class="desc">Start, stop and update servers</div></div></div><span class="dot"></span>
+          <div class="stats"><div><b>4 / 5</b><span>Running</span></div><div><b>2</b><span>Players</span></div><div><b>6.1 GB</b><span>Memory</span></div></div></a>
+      </div>
+    </section>
+    <section class="graph-cols">
+      <div class="graph glass" data-chart="p1" data-base="25" data-vol="15"><div class="t">Players · Craft to Exile 2</div><div class="b"><span>last 24h</span><b>2 online</b></div></div>
+      <div class="graph glass" data-chart="p2" data-base="10" data-vol="10"><div class="t">Players · all Minecraft</div><div class="b"><span>last 24h · peak 5</span><b>2 online</b></div></div>
+      <div class="graph glass" data-chart="amp" data-base="22" data-vol="8"><div class="t">Game server CPU</div><div class="b"><span>AMP instances</span><b><span data-val></span>% Used</b></div></div>
+    </section>
+  </main>
+
+  <!-- NETWORK -->
+  <main class="view" id="net" hidden>
+    <div class="net glass">
+      <div class="bar-h">Network diagram</div>
+      <svg viewBox="0 0 1000 520" role="img" aria-label="Home network: router, Planet switch, Tanner-Server at 100 Mb/s, desktop at 1 Gb/s, phone over Tailscale">
+        <g>
+          <line class="eth" x1="300" y1="60" x2="330" y2="60"/><text x="340" y="64" class="sub">Ethernet 1 Gb/s</text>
+          <line class="slow" x1="300" y1="84" x2="330" y2="84"/><text x="340" y="88" class="sub">Ethernet 100 Mb/s</text>
+          <line class="ts" x1="300" y1="108" x2="330" y2="108"/><text x="340" y="112" class="sub">Tailscale</text>
+        </g>
+        <path class="eth" d="M500 92 V150"/>
+        <path class="slow" d="M500 196 C500 240 300 240 300 290"/>
+        <path class="eth" d="M500 196 C500 240 700 240 700 290"/>
+        <path class="ts" d="M300 340 C300 420 120 420 120 460" />
+        <path class="eth" d="M300 340 V380 H460 V410"/>
+        <rect class="node" x="430" y="50" width="140" height="42" rx="6"/><text x="500" y="70" text-anchor="middle">Router</text><text x="500" y="84" text-anchor="middle" class="sub">ISP gateway</text>
+        <rect class="node" x="420" y="150" width="160" height="46" rx="6"/><text x="500" y="170" text-anchor="middle">Planet GSW-2620HP</text><text x="500" y="185" text-anchor="middle" class="sub">24-port gigabit PoE switch</text>
+        <rect class="node" x="210" y="290" width="180" height="50" rx="6" style="stroke:#f0b13c"/><text x="300" y="310" text-anchor="middle">Tanner-Server</text><text x="300" y="326" text-anchor="middle" class="sub">192.168.1.122 · link 100 Mb/s</text>
+        <rect class="node" x="610" y="290" width="180" height="50" rx="6"/><text x="700" y="310" text-anchor="middle">Desktop PC</text><text x="700" y="326" text-anchor="middle" class="sub">1 Gb/s · Tailscale 100.115.77.83</text>
+        <rect class="node" x="40" y="460" width="160" height="44" rx="6"/><text x="120" y="479" text-anchor="middle">iPhone</text><text x="120" y="494" text-anchor="middle" class="sub">anywhere, via Tailscale</text>
+        <rect class="node" x="380" y="410" width="560" height="94" rx="6"/>
+        <text x="400" y="432">Services on Tanner-Server</text>
+        <text x="400" y="454" class="sub">Jellyfin :8096</text><text x="400" y="472" class="sub">Immich :2283</text><text x="400" y="490" class="sub">Uptime Kuma :3001</text>
+        <text x="560" y="454" class="sub">AMP :8080</text><text x="560" y="472" class="sub">Samba :445</text><text x="560" y="490" class="sub">Glances :61208</text>
+        <text x="720" y="454" class="sub">Prominence II :25565</text><text x="720" y="472" class="sub">Star Technology :25566</text><text x="720" y="490" class="sub">Craft to Exile 2 :25567</text>
+        <text x="860" y="454" class="sub">CS2 Surf :27016</text><text x="860" y="472" class="sub">Palworld :8211</text>
+      </svg>
+    </div>
+  </main>
+
+  <footer>Mock data · graphs are simulated</footer>
+</div>
+
+<script>
+  lucide.createIcons();
+
+  // Clock + date
+  const pad = n => String(n).padStart(2, '0');
+  function tick() {
+    const d = new Date();
+    document.getElementById('clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    document.getElementById('date').textContent = d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+  tick(); setInterval(tick, 10000);
+
+  // Tabs
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(o => o.setAttribute('aria-selected', o === t));
+    document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== t.dataset.view);
+    drawAll();
+  }));
+
+  // Simulated live area charts (Glances look): smooth filled curve, scrolls left every 2s.
+  const N = 48, charts = [];
+  document.querySelectorAll('[data-chart]').forEach(el => {
+    const base = +el.dataset.base, vol = +el.dataset.vol, max = +(el.dataset.max || 100);
+    let v = base;
+    const data = Array.from({ length: N }, () => (v = step(v, base, vol, max)));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'chart'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `<path class="f" fill="var(--chart-fill)"/><path class="l" fill="none" stroke="var(--chart-line)" stroke-width="1.25" vector-effect="non-scaling-stroke"/>`;
+    el.prepend(svg);
+    charts.push({ el, svg, data, base, vol, max });
+  });
+  function step(v, base, vol, max) {
+    const next = v + (Math.random() - .5) * vol + (base - v) * .15;
+    return Math.max(1, Math.min(max * .98, next));
+  }
+  function smooth(pts) { // Catmull-Rom to cubic Bezier
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
+    }
+    return d;
+  }
+  function draw(c) {
+    if (!c.el.offsetParent) return;
+    const W = 300, H = 100;
+    c.svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const pts = c.data.map((y, i) => [i / (N - 1) * W, H - (y / c.max) * H * .92]);
+    const line = smooth(pts);
+    c.svg.querySelector('.l').setAttribute('d', line);
+    c.svg.querySelector('.f').setAttribute('d', `${line} L${W},${H} L0,${H} Z`);
+    const val = c.el.querySelector('[data-val]');
+    if (val) val.textContent = Math.round(c.data[N - 1]);
+  }
+  const drawAll = () => charts.forEach(draw);
+  drawAll();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => {
+      charts.forEach(c => { c.data.push(step(c.data[N - 1], c.base, c.vol, c.max)); c.data.shift(); });
+      drawAll();
+      const cpu = charts.find(c => c.el.dataset.chart === 'cpu'), gpu = charts.find(c => c.el.dataset.chart === 'gpu');
+      const cv = Math.round(cpu.data[N - 1]);
+      document.getElementById('top-cpu').textContent = cv + '%';
+      document.getElementById('top-cpu-bar').style.setProperty('--v', cv / 100);
+      document.querySelector('[data-live="cpu-pct"]').textContent = cv + '%';
+      document.getElementById('gpu-card').textContent = Math.round(gpu.data[N - 1]) + '%';
+    }, 2000);
+  }
+</script>
+</body>
+</html>

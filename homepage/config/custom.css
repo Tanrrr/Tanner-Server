@@ -1,0 +1,7 @@
+/* Top bar: a vertical divider before the date (the first datetime widget), like the reference. */
+.information-widget-datetime:not(.information-widget-datetime + .information-widget-datetime) {
+  border-left: 2px solid rgb(255 255 255 / .7);
+  padding: 2px 0 2px 16px;
+  margin-left: 4px;
+  align-self: center;
+}

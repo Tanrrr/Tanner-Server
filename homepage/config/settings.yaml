@@ -1,0 +1,77 @@
+title: Tanner-Server
+favicon: /images/icon-192.png
+theme: dark
+color: slate
+background:
+  image: /images/wallpaper.jpg
+cardBlur: md
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+useEqualHeights: true
+fiveColumns: true
+target: _blank
+pwa:
+  icons:
+    - src: /images/icon-192.png
+      type: image/png
+      sizes: 192x192
+    - src: /images/icon-512.png
+      type: image/png
+      sizes: 512x512
+layout:
+  Infra:
+    tab: Command Center
+    icon: mdi-server
+    style: row
+    columns: 3
+  Monitoring:
+    tab: Command Center
+    icon: mdi-eye-outline
+    style: row
+    columns: 3
+  Tools:
+    tab: Command Center
+    icon: mdi-toolbox-outline
+    style: row
+    columns: 4
+  CPU:
+    tab: Command Center
+    icon: mdi-cpu-64-bit
+  Memory:
+    tab: Command Center
+    icon: mdi-memory
+  GPU:
+    tab: Command Center
+    icon: nvidia.png
+  Network & Storage:
+    tab: Command Center
+    icon: mdi-harddisk
+  Media:
+    tab: Media Center
+    icon: mdi-play-box-multiple-outline
+    style: row
+    columns: 4
+  Downloads:
+    tab: Media Center
+    icon: mdi-download-network-outline
+    style: row
+    columns: 3
+  Manga:
+    tab: Media Center
+    icon: mdi-book-open-page-variant-outline
+    style: row
+    columns: 2
+  Minecraft:
+    tab: Game Servers
+    icon: minecraft.png
+    style: row
+    columns: 3
+  Other Games:
+    tab: Game Servers
+    icon: mdi-gamepad-variant-outline
+    style: row
+    columns: 3
+  Network Diagram:
+    tab: Network Layout
+    icon: mdi-lan

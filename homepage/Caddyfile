@@ -1,0 +1,8 @@
+# Front door for the dashboard on :3000. /glances/* goes to Glances (host network) so the
+# breakdown panel can read it from the same origin; everything else goes to Homepage.
+:3000 {
+	handle_path /glances/* {
+		reverse_proxy 192.168.1.122:61208
+	}
+	reverse_proxy homepage:3000
+}

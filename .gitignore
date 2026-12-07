@@ -1,0 +1,4 @@
+homepage/config/services.yaml
+.impeccable/
+.playwright-mcp/
+__pycache__/

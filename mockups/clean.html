@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanner-Server</title>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f6f4;
+    --text: #1d1d1b;
+    --muted: #6b6b66;
+    --faint: #9a9a94;
+    --line: #e2e2dd;
+    --hover: #ececE8;
+    --track: #e4e4df;
+    --fill: #3d3d3a;
+    --ok: #2f9e5b;
+    --warn: #c98a12;
+    --bad: #d2483f;
+    --link: #2f63c9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161616;
+      --text: #e8e8e4;
+      --muted: #9b9b95;
+      --faint: #6e6e69;
+      --line: #2a2a28;
+      --hover: #1f1f1e;
+      --track: #2c2c2a;
+      --fill: #d6d6d0;
+      --ok: #4cc27c;
+      --warn: #e2a534;
+      --bad: #ee6b62;
+      --link: #8fb0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color-scheme: light dark; }
+  ::selection { background: color-mix(in srgb, var(--link) 25%, transparent); }
+  body {
+    margin: 0; color: var(--text); background: var(--bg);
+    font: 14px/20px -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+  svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; color: var(--muted); flex: none; }
+
+  .page { max-width: 1180px; margin: 0 auto; padding: 40px 32px 56px; }
+
+  /* Header */
+  .top { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+  .top h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  .top .sub { color: var(--muted); margin-top: 2px; }
+  .time { text-align: right; }
+  .time .clock { font-size: 22px; line-height: 28px; font-weight: 500; }
+  .time .date { color: var(--muted); }
+  .mock { color: var(--warn); }
+
+  /* Resource strip */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 32px; padding: 20px 0 24px; border-bottom: 1px solid var(--line); }
+  .stat .k { color: var(--muted); font-size: 12px; }
+  .stat .v { font-size: 15px; font-weight: 500; margin: 2px 0 8px; white-space: nowrap; }
+  .stat .v small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .bar { height: 2px; background: var(--track); }
+  .bar > i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--fill); }
+  .bar.warn > i { background: var(--warn); }
+
+  /* Columns */
+  .cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; padding-top: 28px; }
+  h2 { margin: 0 0 4px; font-size: 13px; line-height: 20px; font-weight: 600; display: flex; justify-content: space-between; }
+  h2 span { color: var(--muted); font-weight: 400; }
+  section + section { margin-top: 36px; }
+
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .row {
+    display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: center;
+    padding: 10px 8px; margin: 0 -8px; border-bottom: 1px solid var(--line); border-radius: 0;
+  }
+  .rows li:last-child .row { border-bottom: 0; }
+  a.row:hover, .row.hoverable:hover { background: var(--hover); border-radius: 6px; border-bottom-color: transparent; }
+  .icon { width: 16px; height: 16px; background: var(--muted); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+  .name { font-weight: 500; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .right { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); }
+  .dot.off { background: var(--faint); }
+  .who { color: var(--text); }
+
+  .copy {
+    font: inherit; font-size: 12px; color: var(--muted); background: none; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px;
+  }
+  .copy:hover { color: var(--text); border-color: var(--faint); }
+  .copy.done { color: var(--ok); border-color: var(--ok); }
+  .copy:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Notices */
+  .notice { display: grid; grid-template-columns: 20px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .rows li:last-child .notice { border-bottom: 0; }
+  .notice .dot { margin: 7px 0 0 4px; }
+
+  /* Storage */
+  .drive { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .drive:last-child { border-bottom: 0; }
+  .drive .line1 { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .drive .line1 span:last-child { color: var(--muted); }
+  .drive .meta { margin-top: 6px; display: flex; justify-content: space-between; }
+
+  footer { margin-top: 48px; color: var(--faint); font-size: 12px; display: flex; justify-content: space-between; }
+
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(3, 1fr); gap: 20px 24px; }
+    .cols { grid-template-columns: 1fr; gap: 0; }
+    .cols > div + div { margin-top: 36px; }
+  }
+  @media (max-width: 560px) {
+    .page { padding: 24px 16px 40px; }
+    .top { align-items: start; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .right > span:not(.dot) { display: none; }
+    .top .sub { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>Tanner-Server</h1>
+      <div class="sub">192.168.1.122 · tanner-server on Tailscale · up 2h 14m · <span class="mock">mock data</span></div>
+    </div>
+    <div class="time"><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div>
+  </header>
+
+  <div class="stats" aria-label="Resources">
+    <div class="stat"><div class="k">CPU · i7-8700K</div><div class="v">38%</div><div class="bar"><i style="--v:.38"></i></div></div>
+    <div class="stat"><div class="k">GPU · RTX 2080 Ti</div><div class="v">42% <small>4.0 / 11 GB</small></div><div class="bar"><i style="--v:.42"></i></div></div>
+    <div class="stat"><div class="k">Memory</div><div class="v">11.2 <small>/ 31 GB</small></div><div class="bar"><i style="--v:.36"></i></div></div>
+    <div class="stat"><div class="k">Network</div><div class="v">61 <small>/ 100 Mb/s</small></div><div class="bar warn"><i style="--v:.61"></i></div></div>
+    <div class="stat"><div class="k">Temps</div><div class="v">54° <small>CPU · 61° GPU</small></div><div class="bar"><i style="--v:.54"></i></div></div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <section aria-labelledby="svc">
+        <h2 id="svc">Services <span>8 of 9 healthy</span></h2>
+        <ul class="rows">
+          <li><a class="row" href="http://192.168.1.122:8096"><span class="icon" style="--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/jellyfin.svg)"></span><div><div class="name">Jellyfin</div><div class="meta">:8096 · 1 streaming</div></div><div class="right">12 ms<span class="dot"></span></div></a></li>
+          <li><a class="row" href="http://192.168.1.122:2283"><span class="icon" style="--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/immich.svg)"></span><div><div class="name">Immich</div><div class="meta">:2283 · phone backup running</div></div><div class="right">busy<span class="dot warn"></span></div></a></li>
+          <li><a class="row" href="http://192.168.1.122:3001"><span class="icon" style="--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/uptimekuma.svg)"></span><div><div class="name">Uptime Kuma</div><div class="meta">:3001 · 9 / 9 monitors up</div></div><div class="right">8 ms<span class="dot"></span></div></a></li>
+          <li><a class="row" href="http://192.168.1.122:8080"><i data-lucide="gamepad-2"></i><div><div class="name">AMP</div><div class="meta">:8080 · 4 of 5 instances</div></div><div class="right">21 ms<span class="dot"></span></div></a></li>
+          <li><a class="row" href="smb://192.168.1.122/hdd1"><i data-lucide="folder"></i><div><div class="name">File shares</div><div class="meta">smb · hdd1, hdd2</div></div><div class="right">2 shares<span class="dot"></span></div></a></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="games">
+        <h2 id="games">Game servers <span>2 players online</span></h2>
+        <ul class="rows">
+          <li><div class="row hoverable"><i data-lucide="swords"></i><div><div class="name">Craft to Exile 2</div><div class="meta"><span class="who">Dakota, Ricky</span> · 2 / 10</div></div><div class="right"><span>:25565</span><button class="copy" data-copy="tanner-server:25565">Copy</button><span class="dot"></span></div></div></li>
+          <li><div class="row hoverable"><i data-lucide="star"></i><div><div class="name">Star Technology</div><div class="meta">0 / 10</div></div><div class="right"><span>:25566</span><button class="copy" data-copy="tanner-server:25566">Copy</button><span class="dot"></span></div></div></li>
+          <li><div class="row hoverable"><i data-lucide="pickaxe"></i><div><div class="name">Prominence II</div><div class="meta">0 / 10</div></div><div class="right"><span>:25567</span><button class="copy" data-copy="tanner-server:25567">Copy</button><span class="dot"></span></div></div></li>
+          <li><div class="row hoverable"><i data-lucide="crosshair"></i><div><div class="name">CS2 Surf</div><div class="meta">0 / 32</div></div><div class="right"><span>:27016</span><button class="copy" data-copy="tanner-server:27016">Copy</button><span class="dot"></span></div></div></li>
+          <li><div class="row hoverable"><i data-lucide="paw-print"></i><div><div class="name">Palworld</div><div class="meta">stopped</div></div><div class="right"><span>:8211</span><button class="copy" disabled>Copy</button><span class="dot bad"></span></div></div></li>
+        </ul>
+      </section>
+    </div>
+
+    <div>
+      <section aria-labelledby="notes">
+        <h2 id="notes">Needs attention <span>3</span></h2>
+        <ul class="rows">
+          <li><div class="notice"><span class="dot bad"></span><div><div class="name">Palworld is stopped</div><div class="meta">Start it from AMP if anyone wants to play.</div></div></div></li>
+          <li><div class="notice"><span class="dot warn"></span><div><div class="name">Network link at 100 Mb/s</div><div class="meta">Onboard port fault. USB adapter on order.</div></div></div></li>
+          <li><div class="notice"><span class="dot warn"></span><div><div class="name">Immich is processing</div><div class="meta">Face detection queue 1,284 · GPU 42%</div></div></div></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="disk">
+        <h2 id="disk">Storage <span>571 GB of 3.2 TB used</span></h2>
+        <div class="drive">
+          <div class="line1"><span>System SSD</span><span>138 / 435 GB</span></div>
+          <div class="bar"><i style="--v:.32"></i></div>
+        </div>
+        <div class="drive">
+          <div class="line1"><span>HDD1 · Movies, Photos</span><span>151 / 932 GB</span></div>
+          <div class="bar"><i style="--v:.16"></i></div>
+          <div class="meta"><span>1 TB, slow writes</span><span>+62 GB today</span></div>
+        </div>
+        <div class="drive">
+          <div class="line1"><span>HDD2 · TV Shows</span><span>282 / 1,863 GB</span></div>
+          <div class="bar"><i style="--v:.15"></i></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="links">
+        <h2 id="links">Links</h2>
+        <ul class="rows">
+          <li><a class="row" href="https://login.tailscale.com/admin/machines"><span class="icon" style="--m:url(https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/tailscale.svg)"></span><div class="name">Tailscale admin</div><i data-lucide="arrow-up-right"></i></a></li>
+          <li><a class="row" href="http://192.168.1.122:8080"><i data-lucide="terminal"></i><div class="name">AMP console</div><i data-lucide="arrow-up-right"></i></a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <footer><span>Mock data, not live readings</span><span>Updated <span id="upd">--:--</span></span></footer>
+</div>
+<script>
+  lucide.createIcons();
+  const now = new Date();
+  const t = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('clock').textContent = t;
+  document.getElementById('upd').textContent = t;
+  document.getElementById('date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Failed'; }
+    b.classList.add('done');
+    setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1500);
+  }));
+</script>
+</body>
+</html>

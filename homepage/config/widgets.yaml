@@ -1,0 +1,30 @@
+- logo:
+    icon: /images/logo.png
+- resources:
+    cpu: true
+    memory: true
+    cputemp: true
+    tempmin: 0
+    tempmax: 100
+    units: metric
+- datetime:
+    text_size: md
+    format:
+      dateStyle: long
+      timeZone: America/Edmonton
+- datetime:
+    text_size: 4xl
+    format:
+      timeStyle: short
+      hourCycle: h23
+      timeZone: America/Edmonton
+- search:
+    provider: google
+    target: _blank
+- openmeteo:
+    label: Edmonton
+    latitude: 53.5461
+    longitude: -113.4938
+    timezone: America/Edmonton
+    units: metric
+    cache: 5

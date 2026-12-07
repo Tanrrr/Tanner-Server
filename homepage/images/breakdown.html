@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breakdown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* One Homepage card body (68px tall, like the Glances cards). Pick the card with ?view=cpu|cores|mem.
+     Data comes from Glances through Caddy at /glances/ on the same origin. */
+  .viz-root {
+    color-scheme: dark;
+    --ink: rgb(226 232 240);
+    --line: rgb(100 116 139);
+    --fill: rgb(100 116 139 / .35);
+    --track: rgb(255 255 255 / .06);
+    --surface-gap: rgb(20 18 30);
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+    --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-other: #6e6c80;
+    --mem-apps: rgb(226 232 240 / .75); --mem-cache: rgb(100 116 139 / .8); --mem-free: rgb(255 255 255 / .08);
+    --warning: #fab219;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font: 500 12px/16px Manrope, Arial, sans-serif; color: var(--ink); }
+  .viz-root { position: relative; height: 100%; }
+  .plot { position: absolute; inset: 0; }
+  .plot svg { width: 100%; height: 100%; display: block; }
+  .labels { position: absolute; left: 12px; right: 12px; bottom: 6px; display: flex; justify-content: space-between; align-items: end; gap: 8px; pointer-events: none; }
+  .left { opacity: .5; min-width: 0; }
+  .left div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .right { font-weight: 700; opacity: .75; white-space: nowrap; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+  .sep { margin: 0 6px; }
+
+  .cores { position: absolute; left: 12px; right: 12px; top: 6px; bottom: 40px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+  .core { position: relative; background: var(--track); border-radius: 3px; overflow: hidden; }
+  .core > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--line); border-radius: 3px 3px 0 0; transition: height .4s ease-out; }
+  .core.hot > i { background: var(--warning); }
+
+  .bars { position: absolute; left: 12px; right: 12px; top: 8px; display: grid; gap: 4px; }
+  .stack { display: flex; gap: 2px; height: 7px; border-radius: 3px; overflow: hidden; background: var(--track); }
+  .stack > i { height: 100%; transition: width .4s ease-out; }
+
+  @media (prefers-reduced-motion: reduce) { .core > i, .stack > i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="viz-root" id="root"></div>
+
+<script>
+  const API = `${location.origin}/glances/api/4`;
+  const VIEW = new URLSearchParams(location.search).get('view') || 'cpu';
+  const POLL_MS = 5000, POINTS = 60;
+
+  // Fixed order: colour follows the app, never its rank. Anything unmatched folds into "Other".
+  const APPS = [
+    { name: 'Minecraft', color: 'var(--series-1)', test: p => p.name === 'java' },
+    { name: 'Immich', color: 'var(--series-2)', test: (p, c) => /immich|postgres|valkey/.test(p.name + c) },
+    { name: 'Jellyfin', color: 'var(--series-3)', test: (p, c) => /jellyfin/.test(p.name + c) },
+    { name: 'CS2 Surf', color: 'var(--series-4)', test: p => p.name === 'cs2' },
+    { name: 'AMP', color: 'var(--series-5)', test: (p, c) => /AMP_Linux|PalServer/.test(p.name + c) },
+    { name: 'Dashboard', color: 'var(--series-6)', test: (p, c) => /next-server|glances|php-fpm|speedtest|caddy/.test(p.name + c) },
+    { name: 'Services', color: 'var(--series-7)', test: (p, c) => /uptime-kuma|server\/server\.js|dockerd|containerd|tailscaled|smbd|nmbd/.test(p.name + c) },
+    { name: 'Other', color: 'var(--series-other)', test: () => true },
+  ];
+  const root = document.getElementById('root');
+  const get = path => fetch(`${API}/${path}`).then(r => { if (!r.ok) throw new Error(path); return r.json(); });
+  const rss = p => Array.isArray(p.memory_info) ? p.memory_info[0] : (p.memory_info?.rss ?? 0);
+  const gb = b => (b / 2 ** 30).toFixed(1);
+  const pct = v => `${Math.round(v)}%`;
+  const item = (color, label, value) => `<span><i class="dot" style="background:${color}"></i>${label} ${value}</span>`;
+  const join = parts => parts.join('<span class="sep">·</span>');
+
+  function group(list, ncpu) {
+    const cpu = APPS.map(() => 0), mem = APPS.map(() => 0);
+    for (const p of list) {
+      const i = APPS.findIndex(a => a.test(p, (p.cmdline || []).join(' ')));
+      cpu[i] += (p.cpu_percent || 0) / ncpu; // per-process % is per core; scale to the whole machine
+      mem[i] += rss(p);
+    }
+    return { cpu, mem };
+  }
+  // Biggest first for the text lines; colours stay fixed per app.
+  const ranked = vals => APPS.map((a, k) => ({ ...a, v: vals[k] })).filter(a => a.name !== 'Other').sort((a, b) => b.v - a.v);
+
+  /* ---------- CPU by app: stacked area, full bleed like the Glances cards ---------- */
+  const history = [];
+  let hover = null;
+  function renderCpu(g) {
+    if (g) { history.push(g.cpu); if (history.length > POINTS) history.shift(); }
+    if (!history.length) return;
+    const W = root.clientWidth, H = root.clientHeight;
+    const max = Math.max(20, ...history.map(h => h.reduce((a, b) => a + b, 0))) * 1.15;
+    const off = POINTS - history.length;
+    const x = i => ((i + off) / (POINTS - 1)) * W, y = v => H - (v / max) * H;
+    let base = history.map(() => 0), paths = '';
+    APPS.forEach((app, k) => {
+      const top = history.map((h, i) => base[i] + h[k]);
+      if (top.some((t, i) => t - base[i] > 0.05)) {
+        const up = top.map((t, i) => `${x(i)},${y(t)}`).join(' L');
+        const down = base.map((b, i) => `${x(i)},${y(b)}`).reverse().join(' L');
+        paths += `<path d="M${up} L${down} Z" fill="${app.color}" fill-opacity=".55" stroke="${app.color}" stroke-width="1"/>`;
+      }
+      base = top;
+    });
+    const at = hover ?? history.length - 1, h = history[at];
+    const cross = hover == null ? '' : `<line x1="${x(at)}" x2="${x(at)}" y1="0" y2="${H}" stroke="var(--ink)" stroke-opacity=".5"/>`;
+    const r = ranked(h), secs = (history.length - 1 - at) * POLL_MS / 1000;
+    root.innerHTML = `<div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="CPU by app, last five minutes">${paths}${cross}</svg></div>
+      <div class="labels"><div class="left">
+        <div>${join(r.slice(0, 2).map(a => item(a.color, a.name, pct(a.v))))}</div>
+        <div>${join(r.slice(2, 4).map(a => item(a.color, a.name, pct(a.v))))}${secs ? `<span class="sep">·</span>${secs}s ago` : ''}</div>
+      </div><div class="right">${pct(h.reduce((a, b) => a + b, 0))} Used</div></div>`;
+  }
+  root.addEventListener('mousemove', e => {
+    if (VIEW !== 'cpu' || !history.length) return;
+    const off = POINTS - history.length;
+    hover = Math.min(history.length - 1, Math.max(0, Math.round((e.offsetX / root.clientWidth) * (POINTS - 1)) - off));
+    renderCpu();
+  });
+  root.addEventListener('mouseleave', () => { hover = null; if (VIEW === 'cpu') renderCpu(); });
+
+  /* ---------- Per core: 12 thin bars ---------- */
+  function renderCores(per) {
+    if (!root.querySelector('.cores')) {
+      root.innerHTML = `<div class="cores" role="img" aria-label="Load on each CPU thread">${per.map(() => '<div class="core"><i></i></div>').join('')}</div>
+        <div class="labels"><div class="left"><div id="c-left"></div><div>12 threads · warn at 85%</div></div><div class="right" id="c-right"></div></div>`;
+    }
+    const cores = root.querySelector('.cores').children;
+    per.forEach((c, i) => {
+      cores[i].firstChild.style.height = `${c.total}%`;
+      cores[i].classList.toggle('hot', c.total >= 85);
+      cores[i].title = `Thread ${i}: ${pct(c.total)}`;
+    });
+    const avg = per.reduce((a, c) => a + c.total, 0) / per.length;
+    document.getElementById('c-left').textContent = `average ${pct(avg)}`;
+    document.getElementById('c-right').textContent = `busiest ${pct(Math.max(...per.map(c => c.total)))}`;
+  }
+
+  /* ---------- Memory: composition + by app ---------- */
+  function renderMem(mem, swap, appMem) {
+    const cache = (mem.cached || 0) + (mem.buffers || 0);
+    const apps = Math.max(0, mem.total - mem.free - cache);
+    const total = appMem.reduce((a, b) => a + b, 0) || 1;
+    const r = ranked(appMem);
+    root.innerHTML = `<div class="bars">
+        <div class="stack" title="Apps ${gb(apps)} GB · Cache ${gb(cache)} GB · Free ${gb(mem.free)} GB">
+          <i style="width:${apps / mem.total * 100}%;background:var(--mem-apps)"></i>
+          <i style="width:${cache / mem.total * 100}%;background:var(--mem-cache)"></i>
+          <i style="width:${mem.free / mem.total * 100}%;background:var(--mem-free)"></i></div>
+        <div class="stack">${APPS.map((a, k) => appMem[k] > 0 ? `<i style="width:${appMem[k] / total * 100}%;background:${a.color}" title="${a.name} ${gb(appMem[k])} GB"></i>` : '').join('')}</div>
+      </div>
+      <div class="labels"><div class="left">
+        <div>${join([item('var(--mem-apps)', 'Apps', gb(apps)), item('var(--mem-cache)', 'Cache', gb(cache)), item('var(--mem-free)', 'Free', gb(mem.free) + ' GB')])}</div>
+        <div>${join(r.slice(0, 3).map(a => item(a.color, a.name, gb(a.v))))} GB</div>
+      </div><div class="right">${gb(mem.used)} GiB Used</div></div>`;
+  }
+
+  async function tick() {
+    try {
+      if (VIEW === 'cores') return renderCores(await get('percpu'));
+      const [procs, per] = await Promise.all([get('processlist'), get('percpu')]);
+      const g = group(procs, per.length || 12);
+      if (VIEW === 'mem') {
+        const [mem, swap] = await Promise.all([get('mem'), get('memswap')]);
+        return renderMem(mem, swap, g.mem);
+      }
+      renderCpu(g);
+    } catch {
+      root.innerHTML = '<div class="labels"><div class="left"><div>Glances unreachable</div></div></div>';
+    }
+  }
+  tick();
+  setInterval(tick, POLL_MS);
+  addEventListener('resize', () => VIEW === 'cpu' && renderCpu());
+</script>
+</body>
+</html>
